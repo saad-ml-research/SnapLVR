@@ -1,0 +1,36 @@
+# SnapLVR
+
+Contrastive latent supervision and dictionary snapping for latent visual reasoning,
+on the LanteRn-Tetris mental-rotation benchmark.
+
+These scripts import the LanteRn code (github.com/GuilhermeViveiros/LanteRn, v1.0.0); they do not copy it.
+Run them with `bash run.sh <script.py>`, which sets `PYTHONPATH` to the LanteRn checkout.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `loop_train.py` | Trainer: authors' recipe, closed loop, frozen reader, contrastive loss on predicted latents |
+| `eval_gap.py` | Free-generation evaluation with oracle / own / zeros / random / swapped latents |
+| `snap_eval.py` | Accuracy with predicted latents snapped to the nearest training oracle |
+| `hard_retrieval.py` | Latent quality: retrieval overall, by shape, and by rotation within a shape |
+| `ood_eval.py` | Own / oracle / snap accuracy on the released, regenerated and held-out-shape test sets |
+| `gen_compat.py` | Authors' data generator with the picture layout of the released dataset |
+| `check_gen.py` | Compares regenerated data with the released dataset |
+| `viz_latents.py` | Similarity heatmaps, latent map, and blended "imagined" strips |
+
+## Results (LanteRn-Tetris, 417 test questions, Qwen2.5-VL-3B)
+
+| Model | Latents at answer time | Accuracy (%) |
+| --- | --- | --- |
+| Released checkpoint | Predicted | 33.6 |
+| Released checkpoint | Predicted, snapped | 29.7 |
+| Ours | Predicted | 27.8 |
+| Ours | Predicted, snapped | 50.4 |
+| Released checkpoint | Oracle | 85.6 |
+
+| Predicted-latent quality | Released | Ours | Chance |
+| --- | --- | --- | --- |
+| Nearest oracle is its own (%) | 0.5 | 55.4 | 0.7 |
+| Nearest oracle has the right shape (%) | 6.2 | 97.1 | 6.3 |
+| Right rotation among same-shape oracles (%) | 9.4 | 56.8 | 12.1 |
