@@ -18,6 +18,8 @@ Run them with `bash run.sh <script.py>`, which sets `PYTHONPATH` to the LanteRn 
 | `gen_compat.py` | Authors' data generator with the picture layout of the released dataset |
 | `check_gen.py` | Compares regenerated data with the released dataset |
 | `viz_latents.py` | Similarity heatmaps, latent map, and blended "imagined" strips |
+| `paperfold/gen_paperfold.py` | Paper-folding dataset (fold, punch, unfold) in the same record format |
+| `train.sh`, `progress.sh`, `run.sh` | Start a training run, check on it, run an evaluation script |
 
 ## Results (LanteRn-Tetris, 417 test questions, Qwen2.5-VL-3B)
 
