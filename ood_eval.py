@@ -12,6 +12,8 @@ SETS = [("released_test", "/workspace/data/tetris/eval.json"),
         ("held_out_shapes", "/workspace/data/tetris_ood/held_out/held_out.json")]
 MODELS = [("released", "/workspace/ckpt/lantern_tetris/checkpoint-0"),
           ("ours", "/workspace/runs/nce_anchor/checkpoint-156")]
+if len(sys.argv) > 1:  # optional: names of the test sets to run
+    SETS = [x for x in SETS if x[0] in sys.argv[1:]]
 real_alc = lt.apply_latent_compression
 bank_cpu = torch.load("/workspace/results/viz/viz_data.pt")["bank"]
 
@@ -56,7 +58,7 @@ for mname, ckpt in MODELS:
                     orc.append(answer_ok(hidden, b))
                 P.append(preds.float().flatten(1)); O.append(oracle.float().flatten(1))
             P, O = torch.cat(P), torch.cat(O)
-            dicts = {"train": bank, "train_plus_this_set": torch.cat([bank, O])}
+            dicts = {"train": bank, "train_plus_this_set": torch.cat([bank, O]), "this_set_only": O}
             dn = {k: F.normalize(v - mean, dim=-1) for k, v in dicts.items()}
             snap = {k: [] for k in dicts}; hit = {k: [] for k in dicts}
             s = 0
