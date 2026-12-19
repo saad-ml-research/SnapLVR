@@ -95,17 +95,18 @@ def model_row(ax, y0, retrieved=False, frozen=False):
 
 
 def build(path_base):
-    fig, ax = plt.subplots(figsize=(11.0, 8.85))
-    ax.set_xlim(0, 108); ax.set_ylim(-3, 87.4); ax.axis("off")
+    fig, ax = plt.subplots(figsize=(11.0, 8.4))
+    ax.set_xlim(0, 108); ax.set_ylim(-3, 83.0); ax.axis("off")
 
     # ───────────── Stage 1 ─────────────
-    ax.text(1.5, 85.0, "Stage 1 (training): contrastive supervision of the latents the model predicts",
+    ax.text(1.5, 80.6, "Stage 1 (training): contrastive supervision of the latents the model predicts",
             fontsize=12, fontweight="bold", color=INK, va="center")
-    rows_y = [61.5, 53.0, 44.5]
-    ch, cw, mx = 8.5, 14.5, 43.0
+    rows_y = [57.5, 52.2, 46.9]
+    ch, cw, mx = 5.3, 9.6, 43.0
+    SIM = [[0.91, 0.12, 0.08], [0.15, 0.88, 0.11], [0.07, 0.14, 0.93]]   # illustrative similarities
     my, top = rows_y[-1] - ch / 2, rows_y[0] + ch / 2
     # one example question -> model -> predicted latents; the other rows are other questions
-    ax.text(6.9, top + 1.6, "Question", ha="center", va="center", fontsize=9, color=INK)
+    ax.text(6.9, rows_y[0] + 5.3, "Question", ha="center", va="center", fontsize=9, color=INK)
     ax.text(31.6, top + 1.6, "Predicted latents", ha="center", va="center", fontsize=9, color=ORANGE_E)
     for r, yy in enumerate(rows_y):
         if r == 0:
@@ -118,31 +119,29 @@ def build(path_base):
             tok(ax, 27.4 + k * 2.8, yy, ORANGE, ORANGE_E, dashed=True, size=2.2, lw=0.9, alpha=1.0 if r == 0 else 0.55)
         arrow(ax, (37.6, yy), (mx - 0.6, yy), color=ORANGE_E, lw=1.0, head=5, alpha=1.0 if r == 0 else 0.55)
         for col in range(4):
-            w = cw if col < 3 else 5.5
+            w = cw if col < 3 else 4.0
             x0 = mx + col * cw
             pos = col == r
-            ax.add_patch(Rectangle((x0, yy - ch / 2), w, ch, fc="#CDEBD0" if pos else "#F1F2F5", ec="white", lw=1.6, zorder=3))
-            ax.text(x0 + w / 2, yy, "+" if pos else ("\u2212" if col < 3 else "\u22ef"), ha="center", va="center",
-                    fontsize=15 if col < 3 else 11, color="#2E7D32" if pos else GREY, zorder=4)
-    ax.text(14.0, (rows_y[1] + rows_y[2]) / 2, "other questions", ha="center", va="center", fontsize=8.5, color=GREY, style="italic")
+            ax.add_patch(Rectangle((x0, yy - ch / 2), w, ch, fc="#CDEBD0" if pos else "#F1F2F5", ec="white", lw=1.4, zorder=3))
+            ax.text(x0 + w / 2, yy, f"{SIM[r][col]:.2f}" if col < 3 else "\u22ef", ha="center", va="center",
+                    fontsize=9, color="#1B5E20" if pos else GREY, fontweight="bold" if pos else "normal", zorder=4)
+    ax.text(18.0, (rows_y[1] + rows_y[2]) / 2, "other questions", ha="center", va="center", fontsize=8.5, color=GREY, style="italic")
     # one example rotation picture -> frozen vision encoder -> oracle latents; the other columns are other targets
     for col in range(3):
         xx = mx + col * cw + cw / 2
         if col == 0:
             picture(ax, "s0.png", xx, top + 12.4, h=6.6)
             arrow(ax, (xx, top + 9.0), (xx, top + 7.9), color=TEAL_E, lw=1.0, head=5)
-            ax.add_patch(FancyBboxPatch((mx + 0.6, top + 5.2), cw - 1.2, 2.6, boxstyle="round,pad=0,rounding_size=0.7", fc="#E4F4F1", ec=TEAL_E, lw=1.0, zorder=3))
+            ax.add_patch(FancyBboxPatch((xx - 5.6, top + 5.2), 11.2, 2.6, boxstyle="round,pad=0,rounding_size=0.7", fc="#E4F4F1", ec=TEAL_E, lw=1.0, zorder=3))
             ax.text(xx, top + 6.5, "Vision encoder", ha="center", va="center", fontsize=8.5, color=INK, zorder=4)
             arrow(ax, (xx, top + 5.0), (xx, top + 3.4), color=TEAL_E, lw=1.0, head=5)
         for k in range(4):
-            tok(ax, xx - 4.2 + k * 2.8, top + 1.9, TEAL, TEAL_E, size=2.2, lw=0.9, alpha=1.0 if col == 0 else 0.55)
-    ax.text(mx + 3 * cw + 2.75, top + 1.9, "\u22ef", ha="center", va="center", fontsize=11, color=GREY)
-    ax.text(mx + cw + 1.0, top + 12.4, "Correct rotation", ha="left", va="center", fontsize=9, color=INK)
-    ax.text(mx + 2 * cw, top + 4.6, "other targets", ha="center", va="center", fontsize=8.5, color=GREY, style="italic")
-    ax.text(mx + 3 * cw + 6.6, top + 1.9, "Oracle\nlatents", ha="left", va="center", fontsize=9, color=TEAL_E)
-    tx = mx + 3 * cw + 7.0
-    ax.text(tx, rows_y[1] + 2.2, "InfoNCE loss", ha="left", va="center", fontsize=11, color=INK, fontweight="bold")
-    ax.text(tx, rows_y[1] - 0.2, "(+)  own target\n($-$)  other targets", ha="left", va="top", fontsize=9, color=INK, linespacing=1.4)
+            tok(ax, xx - 3.15 + k * 2.1, top + 1.9, TEAL, TEAL_E, size=1.7, lw=0.9, alpha=1.0 if col == 0 else 0.55)
+    ax.text(mx + 3 * cw + 2.0, top + 1.9, "\u22ef", ha="center", va="center", fontsize=11, color=GREY)
+    ax.text(mx + cw / 2 + 7.0, top + 12.4, "Correct rotation", ha="left", va="center", fontsize=9, color=INK)
+    ax.text(mx + 2 * cw, top + 4.2, "other targets", ha="center", va="center", fontsize=8.5, color=GREY, style="italic")
+    ax.text(mx + 3 * cw + 5.2, top + 1.9, "Oracle\nlatents", ha="left", va="center", fontsize=9, color=TEAL_E)
+    ax.text(mx + 1.5 * cw, my - 1.6, "similarity", ha="center", va="center", fontsize=8, color=GREY, style="italic")
 
     ax.plot([1.5, 106.5], [37.4, 37.4], color=GREY, lw=0.9, ls=(0, (5, 4)))
 
