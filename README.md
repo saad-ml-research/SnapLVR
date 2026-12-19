@@ -19,6 +19,8 @@ Run them with `bash run.sh <script.py>`, which sets `PYTHONPATH` to the LanteRn 
 | `check_gen.py` | Compares regenerated data with the released dataset |
 | `viz_latents.py` | Similarity heatmaps, latent map, and blended "imagined" strips |
 | `paperfold/gen_paperfold.py` | Paper-folding dataset (fold, punch, unfold) in the same record format |
+| `rot3d/gen_rot3d.py` | 3-D block-shape mental rotation dataset in the same record format |
+| `quick_eval.py` | Accuracy with own, oracle, swapped and zero latents on any test file |
 | `train.sh`, `progress.sh`, `run.sh` | Start a training run, check on it, run an evaluation script |
 
 ## Results (LanteRn-Tetris, 417 test questions, Qwen2.5-VL-3B)
