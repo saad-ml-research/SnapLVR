@@ -185,7 +185,7 @@ def build(path_base):
     ax.plot([66.0, (xs0 + xs1) / 2], [yg, yg], color=TEAL_E, lw=1.6, zorder=7, solid_capstyle="round")
     ax.plot([xs0, xs0, xs1, xs1], [yg - 0.9, yg - 0.5, yg - 0.5, yg - 0.9], color=TEAL_E, lw=1.0, zorder=7)
     arrow(ax, ((xs0 + xs1) / 2, yg), ((xs0 + xs1) / 2, ysl + S / 2 + 0.15), color=TEAL_E, lw=1.6, head=7, z=8)
-    ax.text(69.0, ysl - 2.0, "(3) oracle latents replace\nthe written latents", fontsize=8.5, color=TEAL_E, ha="center", va="center")
+    ax.text(72.5, ysl - 2.4, "(3) oracle latents replace\nthe written latents", fontsize=8.5, color=TEAL_E, ha="center", va="center")
     # answer
     for x in m["post"]:
         tok(ax, x, m["yout"], BLUE, BLUE_E)
