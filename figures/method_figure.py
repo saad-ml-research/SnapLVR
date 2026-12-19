@@ -141,7 +141,16 @@ def build(path_base):
     ax.text(mx + cw / 2 + 18.8, top + 18.7, "Correct rotation", ha="left", va="center", fontsize=9, color=INK)
     ax.text(mx + 2 * cw + 2.2, top + 4.0, "other oracle latents", ha="center", va="center", fontsize=8.5, color=GREY, style="italic")
     ax.text(mx + 3 * cw + 4.4, top + 1.9, "Oracle\nlatents", ha="left", va="center", fontsize=9, color=TEAL_E)
-    ax.text(mx + 1.5 * cw, my - 1.6, "similarity", ha="center", va="center", fontsize=8, color=GREY, style="italic")
+    # a "more rows" strip, matching the "more columns" strip on the right
+    rh2 = 2.6
+    for col in range(4):
+        w = cw if col < 3 else 3.4
+        ax.add_patch(Rectangle((mx + col * cw, my - rh2), w, rh2, fc="#F1F2F5", ec="white", lw=1.4, zorder=3))
+        ax.text(mx + col * cw + w / 2, my - rh2 / 2, "\u22ee" if col < 3 else "\u22f1", ha="center", va="center", fontsize=9, color=GREY, zorder=4)
+    ax.text(49.4 + 1.5 * 2.4, my - rh2 / 2, "\u22ee", ha="center", va="center", fontsize=11, color=ORANGE_E, alpha=0.7)
+    sx = mx + 3 * cw + 4.4
+    ax.text(sx, (top + my - rh2) / 2 + 0.9, r"$B \times N$ similarities", ha="left", va="center", fontsize=9.5, color=INK)
+    ax.text(sx, (top + my - rh2) / 2 - 1.6, r"$B$ questions,  $N$ oracle latents", ha="left", va="center", fontsize=8, color=GREY)
 
     ax.plot([1.5, 106.5], [37.4, 37.4], color=GREY, lw=0.9, ls=(0, (5, 4)))
 
