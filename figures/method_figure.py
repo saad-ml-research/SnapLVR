@@ -2,12 +2,19 @@
 stage 2 (snapping predicted latents to the nearest training oracle at inference).
 
   python figures/method_figure.py            # writes figures/method.pdf and figures/method.png
+
+Needs five example questions and their intermediate images from the LanteRn-Tetris data in
+figures/assets/ as q0.png..q4.png and s0.png..s4.png (question i and strip i must belong together).
+They are not stored in this repository.
 """
 import os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, Rectangle, FancyArrowPatch
+from PIL import Image
+
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 plt.rcParams.update({"font.family": "STIXGeneral", "mathtext.fontset": "stix", "pdf.fonttype": 42})
 
@@ -41,6 +48,14 @@ def arrow(ax, p0, p1, color=INK, lw=1.2, rad=0.0, ls="-", head=7, z=4, alpha=1.0
 def glyph(ax, x, y, i, u=0.62):
     for cx, cy in GLYPHS[i % len(GLYPHS)]:
         ax.add_patch(Rectangle((x + (cx - 1.5) * u, y + (cy - 1) * u), u, u, fc=GLYPH_C[i % len(GLYPH_C)], ec="white", lw=0.4, zorder=5))
+
+
+def picture(ax, name, cx, cy, h):
+    """Place an example image from figures/assets, centred at (cx, cy) with height h (data units)."""
+    im = Image.open(os.path.join(ASSETS, name)).convert("RGB")
+    w = h * im.width / im.height
+    ax.imshow(im, extent=(cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2), zorder=3, interpolation="lanczos", aspect="auto")
+    ax.add_patch(Rectangle((cx - w / 2, cy - h / 2), w, h, fc="none", ec="#3A3F4F", lw=0.6, zorder=4))
 
 
 def brace(ax, x0, x1, y, text, dy=-1.7):
@@ -80,44 +95,53 @@ def model_row(ax, y0, retrieved=False, frozen=False):
 
 
 def build(path_base):
-    fig, ax = plt.subplots(figsize=(11.0, 7.6))
-    ax.set_xlim(0, 108); ax.set_ylim(-3, 76); ax.axis("off")
+    fig, ax = plt.subplots(figsize=(11.0, 9.1))
+    ax.set_xlim(0, 108); ax.set_ylim(-3, 90); ax.axis("off")
 
     # ───────────── Stage 1 ─────────────
-    ax.text(1.5, 73.6, "Stage 1 (training): contrastive supervision of the latents the model predicts",
+    ax.text(1.5, 87.6, "Stage 1 (training): contrastive supervision of the latents the model predicts",
             fontsize=12, fontweight="bold", color=INK, va="center")
-    m = model_row(ax, 46.5)
-    ax.text(m["outs"][0] - 2.2, m["yout"] + 2.9, "Predicted latents", fontsize=9, color=ORANGE_E, ha="left", va="center")
-    ax.text(31.0, m["yout"] - 0.2, "each output is fed back\nas the next input", fontsize=7.5, color=ORANGE_E, ha="right", va="center", style="italic")
-
-    # contrastive matrix
-    mx, my, c = 82.0, 44.6, 3.4
-    n_r, n_c = 4, 5
-    for r in range(n_r):
-        yy = my + (n_r - 1 - r) * c + c / 2
-        for k in range(3):
-            tok(ax, mx - 7.4 + k * 1.75, yy, ORANGE, ORANGE_E, dashed=True, size=1.5, lw=0.8)
-        for col in range(n_c):
+    rows_y = [61.5, 53.0, 44.5]
+    ch, cw, mx = 8.5, 14.5, 43.0
+    my, top = rows_y[-1] - ch / 2, rows_y[0] + ch / 2
+    # questions -> model -> predicted latents
+    ax.text(6.9, top + 2.0, "Questions\n(image + text)", ha="center", va="center", fontsize=8.5, color=INK)
+    ax.text(18.0, top + 2.0, "Model\n(trained)", ha="center", va="center", fontsize=8.5, color=BAR_E)
+    ax.text(31.6, top + 2.0, "Predicted\nlatents", ha="center", va="center", fontsize=8.5, color=ORANGE_E)
+    for r, yy in enumerate(rows_y):
+        picture(ax, f"q{r}.png", 6.9, yy, h=7.6)
+        arrow(ax, (11.2, yy), (14.3, yy), color=INK, lw=1.0, head=5)
+        ax.add_patch(FancyBboxPatch((14.5, yy - 2.1), 7.0, 4.2, boxstyle="round,pad=0,rounding_size=1.1", fc=BAR, ec=BAR_E, lw=1.2, zorder=2))
+        ax.text(18.0, yy, "VLM", ha="center", va="center", fontsize=10, color=INK, zorder=6)
+        arrow(ax, (21.7, yy), (25.4, yy), color=ORANGE_E, lw=1.0, head=5)
+        for k in range(4):
+            tok(ax, 27.4 + k * 2.8, yy, ORANGE, ORANGE_E, dashed=True, size=2.2, lw=0.9)
+        arrow(ax, (37.6, yy), (mx - 0.6, yy), color=ORANGE_E, lw=1.0, head=5)
+        for col in range(4):
+            w = cw if col < 3 else 5.5
+            x0 = mx + col * cw
             pos = col == r
-            ax.add_patch(Rectangle((mx + col * c, yy - c / 2), c, c, fc="#CDEBD0" if pos else "#F1F2F5", ec="white", lw=1.4, zorder=3))
-            ax.text(mx + col * c + c / 2, yy, "+" if pos else "\u2212", ha="center", va="center", fontsize=11,
-                    color="#2E7D32" if pos else GREY, zorder=4)
-    top = my + n_r * c
-    for col in range(n_c):
-        xx = mx + col * c + c / 2
-        for k in range(2):
-            tok(ax, xx - 0.8 + k * 1.6, top + 1.7, TEAL, TEAL_E, size=1.35, lw=0.8)
-        arrow(ax, (xx, top + 6.1), (xx, top + 2.9), color=TEAL_E, lw=0.9, head=5)
-        glyph(ax, xx, top + 10.9, col)
-    ax.add_patch(FancyBboxPatch((mx - 0.4, top + 6.3), n_c * c + 0.8, 2.6, boxstyle="round,pad=0,rounding_size=0.7", fc="#E4F4F1", ec=TEAL_E, lw=1.0, zorder=3))
-    ax.text(mx + n_c * c / 2, top + 7.6, "Vision encoder (frozen)", ha="center", va="center", fontsize=8.5, color=INK, zorder=4)
-    ax.text(mx + n_c * c / 2, top + 13.7, "Intermediate images of the training questions", ha="center", va="center", fontsize=8.5, color=INK)
-    ax.text(mx + n_c * c + 1.0, top + 1.7, "oracle\nlatents", ha="left", va="center", fontsize=8, color=TEAL_E)
-    ax.text(mx - 5.6, top + 1.7, "predicted\nlatents", ha="center", va="center", fontsize=8, color=ORANGE_E)
-    ax.text(mx + n_c * c / 2, my - 1.7, r"InfoNCE:  own target (+)  vs.  all other targets ($-$)", ha="center", va="center", fontsize=9, color=INK)
-    ax.text(mx + n_c * c / 2, my - 4.3, "+ distance to own target (keeps the scale)", ha="center", va="center", fontsize=8, color=GREY)
-    arrow(ax, (m["outs"][-1] + 2.0, m["yout"]), (mx - 8.8, my + n_r * c - c / 2 - 0.2), color=ORANGE_E, lw=1.3, rad=-0.18)
-    ax.text(2.5, 40.4, "The original text and distance losses are kept in a separate pass with oracle latents in the slots.",
+            ax.add_patch(Rectangle((x0, yy - ch / 2), w, ch, fc="#CDEBD0" if pos else "#F1F2F5", ec="white", lw=1.6, zorder=3))
+            ax.text(x0 + w / 2, yy, "+" if pos else ("\u2212" if col < 3 else "\u22ef"), ha="center", va="center",
+                    fontsize=15 if col < 3 else 11, color="#2E7D32" if pos else GREY, zorder=4)
+    # rotation strips -> frozen vision encoder -> oracle latents
+    for col in range(3):
+        xx = mx + col * cw + cw / 2
+        picture(ax, f"s{col}.png", xx, top + 13.6, h=6.6)
+        arrow(ax, (xx, top + 9.9), (xx, top + 8.6), color=TEAL_E, lw=1.0, head=5)
+        arrow(ax, (xx, top + 5.6), (xx, top + 3.6), color=TEAL_E, lw=1.0, head=5)
+        for k in range(4):
+            tok(ax, xx - 4.2 + k * 2.8, top + 2.0, TEAL, TEAL_E, size=2.2, lw=0.9)
+    ax.text(mx + 3 * cw + 2.75, top + 2.0, "\u22ef", ha="center", va="center", fontsize=11, color=GREY)
+    ax.add_patch(FancyBboxPatch((mx + 0.6, top + 5.8), 3 * cw - 1.2, 2.6, boxstyle="round,pad=0,rounding_size=0.7", fc="#E4F4F1", ec=TEAL_E, lw=1.0, zorder=3))
+    ax.text(mx + 1.5 * cw, top + 7.1, "Vision encoder  (frozen)", ha="center", va="center", fontsize=9, color=INK, zorder=4)
+    ax.text(mx + 3 * cw + 1.2, top + 13.6, "Correct rotation\n(intermediate image)\nof each training\nquestion", ha="left", va="center", fontsize=8.5, color=INK)
+    ax.text(mx + 3 * cw + 6.6, top + 2.0, "Oracle\nlatents", ha="left", va="center", fontsize=8.5, color=TEAL_E)
+    tx = mx + 3 * cw + 7.0
+    ax.text(tx, rows_y[0] + 1.0, "InfoNCE loss", ha="left", va="center", fontsize=11, color=INK, fontweight="bold")
+    ax.text(tx, rows_y[0] - 1.2, "(+)  own target\n($-$)  every other\n       training target", ha="left", va="top", fontsize=8.5, color=INK, linespacing=1.35)
+    ax.text(tx, rows_y[2] + 1.6, "plus a distance term\nto the own target\n(keeps the scale)", ha="left", va="top", fontsize=8.5, color=GREY, linespacing=1.35)
+    ax.text(2.5, 39.0, "The original text and distance losses are kept in a separate pass with oracle latents in the slots.",
             fontsize=7.8, color=GREY, va="center", style="italic")
 
     ax.plot([1.5, 106.5], [37.4, 37.4], color=GREY, lw=0.9, ls=(0, (5, 4)))
@@ -140,7 +164,7 @@ def build(path_base):
     ax.text(dx + 5.0, dy + n_rows * rh + 2.6, "Dictionary: oracle latents of the training set", ha="center", va="center", fontsize=9, color=INK)
     for r in range(n_rows):
         yy = dy + (n_rows - 1 - r) * rh + rh / 2 - 0.1
-        glyph(ax, dx - 3.0, yy, r, u=0.55)
+        picture(ax, f"s{r}.png", dx - 2.9, yy, h=2.5)
         for k in range(4):
             tok(ax, dx + 1.6 + k * 2.3, yy, TEAL, TEAL_E, size=1.8, lw=1.6 if r == hit else 0.8, alpha=1.0 if r == hit else 0.55)
         if r == hit:

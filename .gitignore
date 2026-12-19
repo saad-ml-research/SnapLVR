@@ -6,3 +6,5 @@ __pycache__/
 runs/
 results/
 data/
+figures/assets/
+figures/*.pdf
