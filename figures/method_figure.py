@@ -95,29 +95,29 @@ def model_row(ax, y0, retrieved=False, frozen=False):
 
 
 def build(path_base):
-    fig, ax = plt.subplots(figsize=(11.0, 8.4))
-    ax.set_xlim(0, 108); ax.set_ylim(-3, 83.0); ax.axis("off")
+    fig, ax = plt.subplots(figsize=(11.0, 8.8))
+    ax.set_xlim(0, 108); ax.set_ylim(-3, 87.0); ax.axis("off")
 
     # ───────────── Stage 1 ─────────────
-    ax.text(1.5, 80.6, "Stage 1 (training): contrastive supervision of the latents the model predicts",
+    ax.text(1.5, 84.6, "Stage 1 (training): contrastive supervision of the latents the model predicts",
             fontsize=12, fontweight="bold", color=INK, va="center")
     rows_y = [57.5, 52.2, 46.9]
-    ch, cw, mx = 5.3, 9.6, 43.0
+    ch, cw, mx = 5.3, 9.6, 50.0
     SIM = [[0.91, 0.12, 0.08], [0.15, 0.88, 0.11], [0.07, 0.14, 0.93]]   # illustrative similarities
     my, top = rows_y[-1] - ch / 2, rows_y[0] + ch / 2
     # one example question -> model -> predicted latents; the other rows are other questions
-    ax.text(6.9, rows_y[0] + 5.3, "Question", ha="center", va="center", fontsize=9, color=INK)
-    ax.text(31.6, top + 1.6, "Predicted latents", ha="center", va="center", fontsize=9, color=ORANGE_E)
+    ax.text(10.0, 63.9, "Question", ha="center", va="center", fontsize=9, color=INK)
+    ax.text(38.2, top + 1.6, "Predicted latents", ha="center", va="center", fontsize=9, color=ORANGE_E)
     for r, yy in enumerate(rows_y):
         if r == 0:
-            picture(ax, "q0.png", 6.9, yy, h=8.0)
-            arrow(ax, (11.4, yy), (14.3, yy), color=INK, lw=1.0, head=5)
-            ax.add_patch(FancyBboxPatch((14.5, yy - 2.1), 7.0, 4.2, boxstyle="round,pad=0,rounding_size=1.1", fc=BAR, ec=BAR_E, lw=1.2, zorder=2))
-            ax.text(18.0, yy, "VLM", ha="center", va="center", fontsize=10, color=INK, zorder=6)
-            arrow(ax, (21.7, yy), (25.4, yy), color=ORANGE_E, lw=1.0, head=5)
+            picture(ax, "q0.png", 10.0, 54.0, h=17.5)
+            arrow(ax, (18.5, yy), (21.3, yy), color=INK, lw=1.0, head=5)
+            ax.add_patch(FancyBboxPatch((21.5, yy - 2.1), 7.0, 4.2, boxstyle="round,pad=0,rounding_size=1.1", fc=BAR, ec=BAR_E, lw=1.2, zorder=2))
+            ax.text(25.0, yy, "VLM", ha="center", va="center", fontsize=10, color=INK, zorder=6)
+            arrow(ax, (28.7, yy), (32.0, yy), color=ORANGE_E, lw=1.0, head=5)
         for k in range(4):
-            tok(ax, 27.4 + k * 2.8, yy, ORANGE, ORANGE_E, dashed=True, size=2.2, lw=0.9, alpha=1.0 if r == 0 else 0.55)
-        arrow(ax, (37.6, yy), (mx - 0.6, yy), color=ORANGE_E, lw=1.0, head=5, alpha=1.0 if r == 0 else 0.55)
+            tok(ax, 34.0 + k * 2.8, yy, ORANGE, ORANGE_E, dashed=True, size=2.2, lw=0.9, alpha=1.0 if r == 0 else 0.55)
+        arrow(ax, (44.2, yy), (mx - 0.6, yy), color=ORANGE_E, lw=1.0, head=5, alpha=1.0 if r == 0 else 0.55)
         for col in range(4):
             w = cw if col < 3 else 4.0
             x0 = mx + col * cw
@@ -125,12 +125,12 @@ def build(path_base):
             ax.add_patch(Rectangle((x0, yy - ch / 2), w, ch, fc="#CDEBD0" if pos else "#F1F2F5", ec="white", lw=1.4, zorder=3))
             ax.text(x0 + w / 2, yy, f"{SIM[r][col]:.2f}" if col < 3 else "\u22ef", ha="center", va="center",
                     fontsize=9, color="#1B5E20" if pos else GREY, fontweight="bold" if pos else "normal", zorder=4)
-    ax.text(18.0, (rows_y[1] + rows_y[2]) / 2, "other questions", ha="center", va="center", fontsize=8.5, color=GREY, style="italic")
+    ax.text(26.0, (rows_y[1] + rows_y[2]) / 2, "other questions", ha="center", va="center", fontsize=8.5, color=GREY, style="italic")
     # one example rotation picture -> frozen vision encoder -> oracle latents; the other columns are other targets
     for col in range(3):
         xx = mx + col * cw + cw / 2
         if col == 0:
-            picture(ax, "s0.png", xx, top + 12.4, h=6.6)
+            picture(ax, "s0.png", xx, top + 14.6, h=11.0)
             arrow(ax, (xx, top + 9.0), (xx, top + 7.9), color=TEAL_E, lw=1.0, head=5)
             ax.add_patch(FancyBboxPatch((xx - 5.6, top + 5.2), 11.2, 2.6, boxstyle="round,pad=0,rounding_size=0.7", fc="#E4F4F1", ec=TEAL_E, lw=1.0, zorder=3))
             ax.text(xx, top + 6.5, "Vision encoder", ha="center", va="center", fontsize=8.5, color=INK, zorder=4)
@@ -138,7 +138,7 @@ def build(path_base):
         for k in range(4):
             tok(ax, xx - 3.15 + k * 2.1, top + 1.9, TEAL, TEAL_E, size=1.7, lw=0.9, alpha=1.0 if col == 0 else 0.55)
     ax.text(mx + 3 * cw + 2.0, top + 1.9, "\u22ef", ha="center", va="center", fontsize=11, color=GREY)
-    ax.text(mx + cw / 2 + 7.0, top + 12.4, "Correct rotation", ha="left", va="center", fontsize=9, color=INK)
+    ax.text(mx + cw / 2 + 11.0, top + 14.6, "Correct rotation", ha="left", va="center", fontsize=9, color=INK)
     ax.text(mx + 2 * cw, top + 4.2, "other targets", ha="center", va="center", fontsize=8.5, color=GREY, style="italic")
     ax.text(mx + 3 * cw + 5.2, top + 1.9, "Oracle\nlatents", ha="left", va="center", fontsize=9, color=TEAL_E)
     ax.text(mx + 1.5 * cw, my - 1.6, "similarity", ha="center", va="center", fontsize=8, color=GREY, style="italic")
@@ -157,19 +157,19 @@ def build(path_base):
     ax.text(31.0, m["yout"] - 0.2, "used only as a search key,\nthen discarded", fontsize=7.5, color="#B23A48", ha="right", va="center", style="italic")
 
     # dictionary
-    dx, dy, rh = 80.5, 11.0, 3.25
-    n_rows, hit = 5, 2
-    ax.add_patch(FancyBboxPatch((dx - 5.6, dy - 1.2), 21.2, n_rows * rh + 2.2, boxstyle="round,pad=0,rounding_size=1.0", fc="#F3FAF8", ec=TEAL_E, lw=1.1, zorder=2))
-    ax.text(dx + 5.0, dy + n_rows * rh + 2.6, "Dictionary: oracle latents of the training set", ha="center", va="center", fontsize=9, color=INK)
+    dx, dy, rh = 80.5, 9.6, 4.7
+    n_rows, hit = 4, 2
+    ax.add_patch(FancyBboxPatch((dx - 5.8, dy - 1.2), 19.8, n_rows * rh + 2.2, boxstyle="round,pad=0,rounding_size=1.0", fc="#F3FAF8", ec=TEAL_E, lw=1.1, zorder=2))
+    ax.text(dx + 4.1, dy + n_rows * rh + 2.4, "Dictionary: oracle latents of the training set", ha="center", va="center", fontsize=9, color=INK)
     for r in range(n_rows):
         yy = dy + (n_rows - 1 - r) * rh + rh / 2 - 0.1
-        picture(ax, f"s{r}.png", dx - 2.9, yy, h=2.5)
+        picture(ax, f"s{r}.png", dx - 1.4, yy, h=3.9)
         for k in range(4):
-            tok(ax, dx + 1.6 + k * 2.3, yy, TEAL, TEAL_E, size=1.8, lw=1.6 if r == hit else 0.8, alpha=1.0 if r == hit else 0.55)
+            tok(ax, dx + 4.6 + k * 2.4, yy, TEAL, TEAL_E, size=1.9, lw=1.6 if r == hit else 0.8, alpha=1.0 if r == hit else 0.55)
         if r == hit:
-            ax.add_patch(FancyBboxPatch((dx - 5.0, yy - rh / 2 + 0.2), 15.6, rh - 0.4, boxstyle="round,pad=0,rounding_size=0.6", fc="none", ec="#2E7D32", lw=1.6, zorder=6))
+            ax.add_patch(FancyBboxPatch((dx - 5.25, yy - rh / 2 + 0.15), 18.6, rh - 0.3, boxstyle="round,pad=0,rounding_size=0.6", fc="none", ec="#2E7D32", lw=1.6, zorder=6))
             hit_y = yy
-    ax.text(dx + 16.3, hit_y, "nearest", ha="left", va="center", fontsize=8.5, color="#2E7D32")
+    ax.text(dx + 14.6, hit_y, "nearest", ha="left", va="center", fontsize=8.5, color="#2E7D32")
     xo0, xo1, yo = m["outs"][0] - 1.3, m["outs"][-1] + 1.3, m["yout"] + 2.0
     xm, yl = (xo0 + xo1) / 2, m["yout"] + 5.6
     ax.plot([xo0, xo0, xo1, xo1], [yo - 0.4, yo, yo, yo - 0.4], color=ORANGE_E, lw=1.0, zorder=5)
@@ -185,7 +185,7 @@ def build(path_base):
     ax.plot([66.0, (xs0 + xs1) / 2], [yg, yg], color=TEAL_E, lw=1.6, zorder=7, solid_capstyle="round")
     ax.plot([xs0, xs0, xs1, xs1], [yg - 0.9, yg - 0.5, yg - 0.5, yg - 0.9], color=TEAL_E, lw=1.0, zorder=7)
     arrow(ax, ((xs0 + xs1) / 2, yg), ((xs0 + xs1) / 2, ysl + S / 2 + 0.15), color=TEAL_E, lw=1.6, head=7, z=8)
-    ax.text(73.0, ysl - 0.9, "(3) retrieved latents\nreplace the slots", fontsize=8.5, color=TEAL_E, ha="center", va="center")
+    ax.text(69.0, ysl - 2.0, "(3) retrieved latents\nreplace the slots", fontsize=8.5, color=TEAL_E, ha="center", va="center")
     # answer
     for x in m["post"]:
         tok(ax, x, m["yout"], BLUE, BLUE_E)
