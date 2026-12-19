@@ -99,7 +99,7 @@ def build(path_base):
     ax.set_xlim(0, 108); ax.set_ylim(-3, 87.0); ax.axis("off")
 
     # ───────────── Stage 1 ─────────────
-    ax.text(1.5, 84.6, "Stage 1 (training): contrastive supervision of the latents the model predicts",
+    ax.text(1.5, 84.6, "Stage 1 (training): contrastive supervision of the latents the model writes",
             fontsize=12, fontweight="bold", color=INK, va="center")
     rows_y = [57.5, 52.2, 46.9]
     ch, cw, mx = 5.3, 9.6, 50.0
@@ -107,7 +107,7 @@ def build(path_base):
     my, top = rows_y[-1] - ch / 2, rows_y[0] + ch / 2
     # one example question -> model -> predicted latents; the other rows are other questions
     ax.text(10.0, 63.9, "Question", ha="center", va="center", fontsize=9, color=INK)
-    ax.text(38.2, top + 1.6, "Predicted latents", ha="center", va="center", fontsize=9, color=ORANGE_E)
+    ax.text(38.2, top + 1.6, "Written latents", ha="center", va="center", fontsize=9, color=ORANGE_E)
     for r, yy in enumerate(rows_y):
         if r == 0:
             picture(ax, "q0.png", 10.0, 54.0, h=17.5)
@@ -139,22 +139,22 @@ def build(path_base):
             tok(ax, xx - 3.15 + k * 2.1, top + 1.9, TEAL, TEAL_E, size=1.7, lw=0.9, alpha=1.0 if col == 0 else 0.55)
     ax.text(mx + 3 * cw + 2.0, top + 1.9, "\u22ef", ha="center", va="center", fontsize=11, color=GREY)
     ax.text(mx + cw / 2 + 11.0, top + 14.6, "Correct rotation", ha="left", va="center", fontsize=9, color=INK)
-    ax.text(mx + 2 * cw, top + 4.2, "other targets", ha="center", va="center", fontsize=8.5, color=GREY, style="italic")
+    ax.text(mx + 2 * cw, top + 4.2, "other oracle latents", ha="center", va="center", fontsize=8.5, color=GREY, style="italic")
     ax.text(mx + 3 * cw + 5.2, top + 1.9, "Oracle\nlatents", ha="left", va="center", fontsize=9, color=TEAL_E)
     ax.text(mx + 1.5 * cw, my - 1.6, "similarity", ha="center", va="center", fontsize=8, color=GREY, style="italic")
 
     ax.plot([1.5, 106.5], [37.4, 37.4], color=GREY, lw=0.9, ls=(0, (5, 4)))
 
     # ───────────── Stage 2 ─────────────
-    ax.text(1.5, 34.6, "Stage 2 (inference): snap the predicted latents to the nearest training target",
+    ax.text(1.5, 34.6, "Stage 2 (inference): snap the written latents to the nearest oracle latents",
             fontsize=12, fontweight="bold", color=INK, va="center")
     m = model_row(ax, 7.5, retrieved=True, frozen=True)
-    ax.text(31.0, m["yout"] + 2.9, "(1) Predicted latents", fontsize=9, color=ORANGE_E, ha="right", va="center")
+    ax.text(31.0, m["yout"] + 2.9, "(1) Written latents", fontsize=9, color=ORANGE_E, ha="right", va="center")
     # discarded marks on the predicted latents
     for x in m["outs"]:
         ax.plot([x - 1.0, x + 1.0], [m["yout"] - 1.0, m["yout"] + 1.0], color="#B23A48", lw=1.3, zorder=8)
         ax.plot([x - 1.0, x + 1.0], [m["yout"] + 1.0, m["yout"] - 1.0], color="#B23A48", lw=1.3, zorder=8)
-    ax.text(31.0, m["yout"] - 0.2, "used only as a search key,\nthen discarded", fontsize=7.5, color="#B23A48", ha="right", va="center", style="italic")
+    ax.text(31.0, m["yout"] - 0.2, "removed after the snap", fontsize=7.5, color="#B23A48", ha="right", va="center", style="italic")
 
     # dictionary
     dx, dy, rh = 80.5, 9.6, 4.7
@@ -175,7 +175,7 @@ def build(path_base):
     ax.plot([xo0, xo0, xo1, xo1], [yo - 0.4, yo, yo, yo - 0.4], color=ORANGE_E, lw=1.0, zorder=5)
     ax.plot([xm, xm, 69.5], [yo, yl, yl], color=ORANGE_E, lw=1.3, zorder=5, solid_capstyle="round", solid_joinstyle="round")
     arrow(ax, (69.5, yl), (dx - 5.9, hit_y + 0.5), color=ORANGE_E, lw=1.3, rad=-0.25)
-    ax.text(57.5, yl + 1.3, "(2) nearest-neighbour lookup (cosine)", fontsize=8.5, color=INK, ha="center", va="center")
+    ax.text(57.5, yl + 1.3, "(2) Snap: find the nearest oracle latents", fontsize=8.5, color=INK, ha="center", va="center")
     # replacement arrow: retrieved entry -> latent slots, under the bar
     ysl = m["yin"]
     yg = ysl + 2.9                                   # runs in the gap between the bar and the input row
@@ -185,7 +185,7 @@ def build(path_base):
     ax.plot([66.0, (xs0 + xs1) / 2], [yg, yg], color=TEAL_E, lw=1.6, zorder=7, solid_capstyle="round")
     ax.plot([xs0, xs0, xs1, xs1], [yg - 0.9, yg - 0.5, yg - 0.5, yg - 0.9], color=TEAL_E, lw=1.0, zorder=7)
     arrow(ax, ((xs0 + xs1) / 2, yg), ((xs0 + xs1) / 2, ysl + S / 2 + 0.15), color=TEAL_E, lw=1.6, head=7, z=8)
-    ax.text(69.0, ysl - 2.0, "(3) retrieved latents\nreplace the slots", fontsize=8.5, color=TEAL_E, ha="center", va="center")
+    ax.text(69.0, ysl - 2.0, "(3) oracle latents replace\nthe written latents", fontsize=8.5, color=TEAL_E, ha="center", va="center")
     # answer
     for x in m["post"]:
         tok(ax, x, m["yout"], BLUE, BLUE_E)
@@ -195,7 +195,7 @@ def build(path_base):
     # legend
     ly = -1.4
     items = [(BLUE, BLUE_E, False, "Text embeddings"), (GREEN, GREEN_E, False, "Image embeddings"),
-             (ORANGE, ORANGE_E, True, "Predicted latents"), (TEAL, TEAL_E, False, "Oracle / retrieved latents"),
+             (ORANGE, ORANGE_E, True, "Written latents"), (TEAL, TEAL_E, False, "Oracle latents"),
              (PALE, PALE_E, True, "Latent start and end")]
     for (fc, ec, dashed, name), lx in zip(items, [3.0, 22.0, 42.5, 62.0, 87.0]):
         tok(ax, lx, ly, fc, ec, dashed=dashed, size=1.9)
