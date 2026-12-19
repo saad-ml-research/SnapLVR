@@ -7,7 +7,7 @@ from torch.utils.data import DataLoader
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import loop_train as lt
 
-K, data_dir = 8, "/workspace/data/tetris"
+K, data_dir = 8, os.environ.get("DATA_DIR", "/workspace/data/tetris")
 recs = json.load(open(os.path.join(data_dir, "eval.json")))
 names = sorted({r["shape_C_name"] for r in recs})
 shp = torch.tensor([names.index(r["shape_C_name"]) for r in recs])

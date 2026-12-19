@@ -6,7 +6,7 @@ from torch.utils.data import DataLoader
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import loop_train as lt
 
-K, data_dir = 8, "/workspace/data/tetris"
+K, data_dir = 8, os.environ.get("DATA_DIR", "/workspace/data/tetris")
 real_alc = lt.apply_latent_compression
 
 for ckpt in sys.argv[1:]:
