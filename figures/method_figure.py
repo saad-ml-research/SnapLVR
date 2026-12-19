@@ -11,7 +11,8 @@ import os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch, Rectangle, FancyArrowPatch
+from matplotlib.patches import FancyBboxPatch, Rectangle, FancyArrowPatch, Polygon, PathPatch
+from matplotlib.path import Path
 from PIL import Image
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
@@ -50,6 +51,28 @@ def glyph(ax, x, y, i, u=0.62):
         ax.add_patch(Rectangle((x + (cx - 1.5) * u, y + (cy - 1) * u), u, u, fc=GLYPH_C[i % len(GLYPH_C)], ec="white", lw=0.4, zorder=5))
 
 
+def ice(ax, x, y, s=1.1, z=9):
+    """A small ice cube: marks a frozen module."""
+    a, b = 0.866 * s, 0.5 * s
+    e = "#3D86B8"
+    ax.add_patch(Polygon([(x, y + s), (x + a, y + b), (x, y), (x - a, y + b)], closed=True, fc="#EAF6FE", ec=e, lw=0.9, zorder=z))
+    ax.add_patch(Polygon([(x - a, y + b), (x, y), (x, y - s), (x - a, y - b)], closed=True, fc="#B5DCF4", ec=e, lw=0.9, zorder=z))
+    ax.add_patch(Polygon([(x, y), (x + a, y + b), (x + a, y - b), (x, y - s)], closed=True, fc="#86C4EA", ec=e, lw=0.9, zorder=z))
+    ax.plot([x - 0.62 * a, x - 0.62 * a], [y + 0.05 * s, y - 0.35 * s], color="white", lw=1.0, zorder=z + 1, solid_capstyle="round")
+
+
+def fire(ax, x, y, s=1.2, z=9):
+    """A small flame: marks a module that is trained."""
+    def flame(k, dy, fc, ec, lw):
+        pts = [(0.0, -1.0), (-0.95, -1.0), (-0.9, 0.05), (-0.15, 1.15), (-0.05, 0.45), (0.25, 0.3), (0.4, 0.62),
+               (1.0, -0.1), (0.85, -1.0), (0.0, -1.0)]
+        codes = [Path.MOVETO] + [Path.CURVE4] * 9
+        v = [(x + px * s * k, y + dy * s + py * s * k) for px, py in pts]
+        ax.add_patch(PathPatch(Path(v, codes), fc=fc, ec=ec, lw=lw, zorder=z, joinstyle="round"))
+    flame(1.0, 0.0, "#F2672E", "#B5401B", 0.9)
+    flame(0.52, -0.42, "#FFCB52", "none", 0)
+
+
 def picture(ax, name, cx, cy, h):
     """Place an example image from figures/assets, centred at (cx, cy) with height h (data units)."""
     im = Image.open(os.path.join(ASSETS, name)).convert("RGB")
@@ -81,8 +104,8 @@ def model_row(ax, y0, retrieved=False, frozen=False):
     brace(ax, im[0] - 1.4, im[-1] + 1.4, yin - 2.2, "Image")
     brace(ax, slots[0] - 1.4, slots[-1] + 1.4, yin - 2.2, "Latent slots (8)")
     ax.add_patch(FancyBboxPatch((2.5, ybar), 60.5, 4.6, boxstyle="round,pad=0,rounding_size=1.2", fc=BAR, ec=BAR_E, lw=1.3, zorder=2))
-    ax.text(17.5, ybar + 2.3, "Vision-Language Model" + ("  (frozen)" if frozen else "  (trained)"),
-            ha="center", va="center", fontsize=10, color=INK, zorder=6)
+    ax.text(16.0, ybar + 2.3, "Vision-Language Model", ha="center", va="center", fontsize=10, color=INK, zorder=6)
+    (ice if frozen else fire)(ax, 27.6, ybar + 2.35, 1.25)
     outs = [ls] + slots[:-1]
     fade = 0.45 if retrieved else 1.0
     for i, x in enumerate(outs):
@@ -112,9 +135,10 @@ def build(path_base):
         if r == 0:
             picture(ax, "q0_full.png", 17.55, 56.0, h=31.0)
             arrow(ax, (34.3, yy), (37.6, yy), color=INK, lw=1.0, head=5)
-            ax.add_patch(FancyBboxPatch((37.8, yy - 2.0), 7.0, 4.0, boxstyle="round,pad=0,rounding_size=1.1", fc=BAR, ec=BAR_E, lw=1.2, zorder=2))
-            ax.text(41.3, yy, "VLM", ha="center", va="center", fontsize=10, color=INK, zorder=6)
-            arrow(ax, (45.0, yy), (47.8, yy), color=ORANGE_E, lw=1.0, head=5)
+            ax.add_patch(FancyBboxPatch((37.6, yy - 2.0), 8.2, 4.0, boxstyle="round,pad=0,rounding_size=1.1", fc=BAR, ec=BAR_E, lw=1.2, zorder=2))
+            ax.text(40.6, yy, "VLM", ha="center", va="center", fontsize=10, color=INK, zorder=6)
+            fire(ax, 44.2, yy + 0.05, 1.0)
+            arrow(ax, (46.0, yy), (48.0, yy), color=ORANGE_E, lw=1.0, head=5)
         for k in range(4):
             tok(ax, 49.4 + k * 2.4, yy, ORANGE, ORANGE_E, dashed=True, size=1.9, lw=0.9, alpha=1.0 if r == 0 else 0.55)
         arrow(ax, (58.2, yy), (mx - 0.5, yy), color=ORANGE_E, lw=1.0, head=5, alpha=1.0 if r == 0 else 0.55)
@@ -132,8 +156,9 @@ def build(path_base):
         if col == 0:
             picture(ax, "s0.png", xx, top + 18.7, h=19.0)
             arrow(ax, (xx, top + 9.0), (xx, top + 7.9), color=TEAL_E, lw=1.0, head=5)
-            ax.add_patch(FancyBboxPatch((xx - 5.6, top + 5.2), 11.2, 2.6, boxstyle="round,pad=0,rounding_size=0.7", fc="#E4F4F1", ec=TEAL_E, lw=1.0, zorder=3))
-            ax.text(xx, top + 6.5, "Vision encoder", ha="center", va="center", fontsize=8.5, color=INK, zorder=4)
+            ax.add_patch(FancyBboxPatch((xx - 6.6, top + 5.2), 13.2, 2.6, boxstyle="round,pad=0,rounding_size=0.7", fc="#E4F4F1", ec=TEAL_E, lw=1.0, zorder=3))
+            ax.text(xx - 1.1, top + 6.5, "Vision encoder", ha="center", va="center", fontsize=8.5, color=INK, zorder=4)
+            ice(ax, xx + 5.0, top + 6.55, 0.85)
             arrow(ax, (xx, top + 5.0), (xx, top + 3.4), color=TEAL_E, lw=1.0, head=5)
         for k in range(4):
             tok(ax, xx - 2.55 + k * 1.7, top + 1.9, TEAL, TEAL_E, size=1.35, lw=0.9, alpha=1.0 if col == 0 else 0.55)
@@ -206,9 +231,11 @@ def build(path_base):
     items = [(BLUE, BLUE_E, False, "Text embeddings"), (GREEN, GREEN_E, False, "Image embeddings"),
              (ORANGE, ORANGE_E, True, "Written latents"), (TEAL, TEAL_E, False, "Oracle latents"),
              (PALE, PALE_E, True, "Latent start and end")]
-    for (fc, ec, dashed, name), lx in zip(items, [3.0, 22.0, 42.5, 62.0, 87.0]):
+    for (fc, ec, dashed, name), lx in zip(items, [3.0, 20.0, 38.0, 54.5, 70.0]):
         tok(ax, lx, ly, fc, ec, dashed=dashed, size=1.9)
         ax.text(lx + 1.7, ly, name, fontsize=8.5, color=INK, va="center")
+    fire(ax, 90.3, ly, 0.95); ax.text(92.0, ly, "trained", fontsize=8.5, color=INK, va="center")
+    ice(ax, 99.4, ly + 0.05, 0.9); ax.text(101.0, ly, "frozen", fontsize=8.5, color=INK, va="center")
 
     os.makedirs(os.path.dirname(path_base), exist_ok=True)
     fig.savefig(path_base + ".pdf", bbox_inches="tight", pad_inches=0.05)
