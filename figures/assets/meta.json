@@ -1,0 +1,26 @@
+{
+ "rows": [
+  {
+   "transform": "90\u00b0 clockwise rotation",
+   "question": "Image (A) is to image (B) as image (C) is to which of the following options?\nThe transformation from (A) to (B) is: 90\u00b0 clockwise rotation.\nOptions:\n(a) Option a\n(b) Option b\n(c) Option c\n(d) Option d",
+   "shape": "H_Tbig"
+  },
+  {
+   "transform": "270\u00b0 clockwise rotation",
+   "question": "Image (A) is to image (B) as image (C) is to which of the following options?\nThe transformation from (A) to (B) is: 270\u00b0 clockwise rotation.\nOptions:\n(a) Option a\n(b) Option b\n(c) Option c\n(d) Option d",
+   "shape": "W5"
+  },
+  {
+   "transform": "90\u00b0 clockwise rotation",
+   "question": "Image (A) is to image (B) as image (C) is to which of the following options?\nThe transformation from (A) to (B) is: 90\u00b0 clockwise rotation.\nOptions:\n(a) Option a\n(b) Option b\n(c) Option c\n(d) Option d",
+   "shape": "L4"
+  }
+ ],
+ "dict": [
+  "H_Tbig 90\u00b0 clockwise rotation",
+  "W5 270\u00b0 clockwise rotation",
+  "L4 90\u00b0 clockwise rotation",
+  "H_cross 270\u00b0 clockwise rotation",
+  "H_Sbig 270\u00b0 clockwise rotation"
+ ]
+}
