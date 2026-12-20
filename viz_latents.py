@@ -60,7 +60,7 @@ shp = np.array([names.index(r["shape_C_name"]) for r in ev])
 tdesc = np.array([r["transform_description"] for r in ev])
 order = np.lexsort((tdesc, shp))
 SETS = ["Released", "Ours", "Oracle"]
-TITLES = {"Released": "Released model: its own latents", "Ours": "Ours: its own latents", "Oracle": "Oracle latents"}
+TITLES = {"Released": "Released model: written latents", "Ours": "Ours: written latents", "Oracle": "Oracle latents"}
 
 # 1. similarity heatmaps (raw cosine, questions sorted by shape)
 sims = {}
@@ -72,9 +72,10 @@ fig, axes = plt.subplots(1, 3, figsize=(18, 6))
 for ax, s in zip(axes, SETS):
     im = ax.imshow(sims[s], vmin=vmin, vmax=1.0, cmap="viridis")
     off = (sims[s].sum() - np.trace(sims[s])) / (N * N - N)
-    ax.set_title(f"{TITLES[s]}\nmean similarity between questions = {off:.2f}", fontsize=13)
-    ax.set_xlabel("test questions, sorted by shape"); ax.set_xticks([]); ax.set_yticks([])
+    ax.set_title(f"{TITLES[s]}\nmean similarity between questions = {off:.2f}", fontsize=15)
+    ax.set_xlabel("test questions, sorted by shape", fontsize=13); ax.set_xticks([]); ax.set_yticks([])
 fig.colorbar(im, ax=axes, fraction=0.02, label="cosine similarity")
+fig.savefig(os.path.join(OUT, "similarity_heatmap.pdf"), dpi=200, bbox_inches="tight")
 fig.savefig(os.path.join(OUT, "similarity_heatmap.png"), dpi=150, bbox_inches="tight"); plt.close(fig)
 
 # 2. shared 2-D map: principal axes of the oracle latents, everything projected onto them
@@ -88,11 +89,12 @@ colors = plt.cm.tab20(shp % 20)
 fig, axes = plt.subplots(1, 3, figsize=(18, 6), sharex=True, sharey=True)
 for ax, s in zip(axes, SETS):
     ax.scatter(proj[s][:, 0], proj[s][:, 1], c=colors, s=14, alpha=0.85)
-    ax.set_title(TITLES[s], fontsize=13)
+    ax.set_title(TITLES[s], fontsize=17)
+    ax.tick_params(labelsize=12)
     ax.set_xlim(lo[0] - pad[0], hi[0] + pad[0]); ax.set_ylim(lo[1] - pad[1], hi[1] + pad[1])
-    ax.set_xlabel("oracle principal axis 1")
-axes[0].set_ylabel("oracle principal axis 2")
-fig.suptitle("Each dot is one test question, coloured by shape; same axes in all three panels", fontsize=13)
+    ax.set_xlabel("oracle principal axis 1", fontsize=14)
+axes[0].set_ylabel("oracle principal axis 2", fontsize=14)
+fig.savefig(os.path.join(OUT, "latent_map.pdf"), bbox_inches="tight")
 fig.savefig(os.path.join(OUT, "latent_map.png"), dpi=150, bbox_inches="tight"); plt.close(fig)
 
 
