@@ -121,7 +121,7 @@ for s in ("Released", "Ours"):
     v, i = (q @ bank_n.T).topk(64, dim=-1)
     top[s] = (i.numpy(), torch.softmax(v / 0.07, dim=-1).numpy())
 fig, axes = plt.subplots(len(pick), 5, figsize=(22, 2.6 * len(pick)))
-heads = ["Question", "True mental image", "Released: blend of 64 nearest", "Ours: blend of 64 nearest", "Ours: retrieved (snap)"]
+heads = ["Question", "Correct rotation (oracle)", "Released: blend of 64 nearest", "Ours: blend of 64 nearest", "Ours: after the snap"]
 for r, qi in enumerate(pick):
     rec = ev[int(qi)]
     best = int(top["Ours"][0][r][0])
@@ -132,8 +132,9 @@ for r, qi in enumerate(pick):
         ax.imshow(im); ax.set_xticks([]); ax.set_yticks([])
         if r == 0:
             ax.set_title(heads[col], fontsize=12)
-    axes[r][4].set_xlabel("matches the true image" if hit else "does NOT match", fontsize=11,
+    axes[r][4].set_xlabel("matches the correct rotation" if hit else "does not match", fontsize=11,
                           color="green" if hit else "red")
     axes[r][0].set_ylabel(rec["transform_description"].replace(" rotation", ""), fontsize=10)
+fig.savefig(os.path.join(OUT, "imagination.pdf"), dpi=130, bbox_inches="tight")
 fig.savefig(os.path.join(OUT, "imagination.png"), dpi=130, bbox_inches="tight"); plt.close(fig)
 print("saved:", sorted(f for f in os.listdir(OUT) if f.endswith(".png")), flush=True)
