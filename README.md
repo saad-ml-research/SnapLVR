@@ -14,10 +14,12 @@ Run them with `bash run.sh <script.py>`, which sets `PYTHONPATH` to the LanteRn 
 | `loop_train.py` | Trainer: authors' recipe, closed loop, frozen reader, contrastive loss on predicted latents |
 | `eval_gap.py` | Free-generation evaluation with oracle / own / zeros / random / swapped latents |
 | `snap_eval.py` | Accuracy with predicted latents snapped to the nearest training oracle |
-| `usable_eval.py` | Inference-only test of why written latents cannot be used: rescaled, projected, soft-snapped, mixed |
+| `usable_eval.py` | What the written latents say (shape, start, step, direction) and whether the model uses them; inference only |
+| `oracle_geometry.py` | CPU only: how similar the oracle latents are, colour against shape, and where the training loss pushes |
+| `tetris_keys.py` | Reads from the pictures which rotation every option and strip shows |
 | `hard_retrieval.py` | Latent quality: retrieval overall, by shape, and by rotation within a shape |
 | `ood_eval.py` | Own / oracle / snap accuracy on the released, regenerated and held-out-shape test sets |
-| `gen_compat.py` | Authors' data generator with the picture layout of the released dataset |
+| `gen_compat.py` | Authors' data generator with the picture layout of the released dataset; `--swap_colors` gives each query shape another shape's colour |
 | `check_gen.py` | Compares regenerated data with the released dataset |
 | `viz_latents.py` | Similarity heatmaps, latent map, and blended "imagined" strips |
 | `paperfold/gen_paperfold.py` | Paper-folding dataset (fold, punch, unfold) in the same record format |

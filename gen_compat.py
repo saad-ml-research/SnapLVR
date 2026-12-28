@@ -3,7 +3,14 @@
 
 Usage (from the LanteRn checkout, with PYTHONPATH pointing at it):
   python gen_compat.py --output_dir /workspace/data/tetris_ood --held_out --color_intermediate --default_option_colors
+
+--swap_colors  In the released data every shape has its own colour, so colour alone gives the shape away. This option
+               draws the query shape (and its options and strip) in the colour of another shape; everything else stays
+               the same. The record field "color_owner" names the shape that normally has that colour.
 """
+import random
+import sys
+
 import synthetic.Tetris.renderer as R
 import synthetic.Tetris.analogy_simulator as A
 import synthetic.Tetris.create_dataset as C
@@ -21,4 +28,18 @@ def draw_piece_standalone(cells, color, cell_size=40, canvas_cells=None, bg_colo
 
 R.draw_piece_standalone = draw_piece_standalone
 A.draw_piece_standalone = draw_piece_standalone
+
+if "--swap_colors" in sys.argv:
+    sys.argv.remove("--swap_colors")
+    _record = C._generate_record
+
+    def _swapped(sample_id, shape_A, rot_A_idx, rot_step, shape_C, *rest):
+        pick = [x for x in C.SHAPES if x["name"] not in (shape_C["name"], shape_A["name"])]
+        owner = random.Random(sample_id).choice(pick)  # own random stream: the rest of the picture is unchanged
+        rec = _record(sample_id, shape_A, rot_A_idx, rot_step, dict(shape_C, color=owner["color"]), *rest)
+        rec["color_owner"] = owner["name"]
+        return rec
+
+    C._generate_record = _swapped
+
 C.main()
