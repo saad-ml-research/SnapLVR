@@ -35,6 +35,53 @@ from src.train import set_latent_tokens
 SEP = "<|lvr_sep|>"
 
 
+class StreamedAdamW:
+    """AdamW (weight decay 0) for smaller GPUs. fp32 weights and moments live in CPU memory; each tensor visits
+    the GPU only for its own update. Same arithmetic as clip_grad_norm_ followed by torch.optim.AdamW."""
+
+    def __init__(self, params, lr, betas=(0.9, 0.999), eps=1e-8):
+        self.params, self.betas, self.eps, self.t = params, betas, eps, 0
+        self.param_groups = [{"lr": lr}]
+        pin = torch.cuda.is_available()
+        self.w, self.m, self.v = [], [], []
+        for p in params:
+            for store, src in ((self.w, p.detach().float()), (self.m, None), (self.v, None)):
+                x = torch.empty(p.shape, dtype=torch.float32)
+                if pin:
+                    try:
+                        x = x.pin_memory()
+                    except RuntimeError:  # pinned memory is limited on some machines; slower without it
+                        pin = False
+                store.append(x.zero_() if src is None else x.copy_(src))
+        self.g = [torch.zeros(p.shape, dtype=torch.float32, device=p.device) for p in params]
+
+    @torch.no_grad()
+    def accumulate(self, alpha):
+        for p, g in zip(self.params, self.g):
+            if p.grad is not None:
+                g.add_(p.grad, alpha=alpha)
+                p.grad = None
+
+    @torch.no_grad()
+    def step(self, max_norm, lr):
+        self.t += 1
+        (b1, b2), t = self.betas, self.t
+        norm = torch.linalg.vector_norm(torch.stack([torch.linalg.vector_norm(g) for g in self.g]))
+        clip = torch.clamp(max_norm / (norm + 1e-6), max=1.0)
+        for p, g, W, M, V in zip(self.params, self.g, self.w, self.m, self.v):
+            g.mul_(clip)
+            w, m, v = (x.to(p.device, non_blocking=True) if p.is_cuda else x for x in (W, M, V))
+            m.lerp_(g, 1 - b1)
+            v.mul_(b2).addcmul_(g, g, value=1 - b2)
+            denom = (v.sqrt() / math.sqrt(1 - b2 ** t)).add_(self.eps)
+            w.addcdiv_(m, denom, value=-lr / (1 - b1 ** t))
+            p.copy_(w)
+            if p.is_cuda:
+                W.copy_(w); M.copy_(m); V.copy_(v)
+            g.zero_()
+        return float(norm)
+
+
 def _find(seq, sub):
     for i in range(len(seq) - len(sub) + 1):
         if seq[i : i + len(sub)] == sub:
@@ -324,6 +371,8 @@ def main():
     ap.add_argument("--log_every", type=int, default=5)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--offload", default="auto", choices=["auto", "on", "off"],
+                    help="keep the optimizer in CPU memory (auto: on for GPUs under 70 GB)")
     ap.add_argument("--eval_only", action="store_true")
     ap.add_argument("--no_save", action="store_true")
     args = ap.parse_args()
@@ -366,10 +415,17 @@ def main():
         bank_n, bank_mean = build_bank(model, train_ds, coll, K, args.workers)
         print("contrastive bank:", tuple(bank_n.shape), flush=True)
     params = [p_ for p_ in model.parameters() if p_.requires_grad]
-    masters = [torch.nn.Parameter(p_.detach().float().clone()) for p_ in params]
-    for m_ in masters:
-        m_.grad = torch.zeros_like(m_)
-    opt = torch.optim.AdamW(masters, lr=args.lr, weight_decay=0.0)
+    offload = args.offload == "on" or (
+        args.offload == "auto" and torch.cuda.get_device_properties(0).total_memory < 70e9)
+    print("optimizer in CPU memory:", offload, flush=True)
+    if offload:
+        streamed, masters = StreamedAdamW(params, args.lr), []
+        opt = torch.optim.SGD([torch.nn.Parameter(torch.zeros(1))], lr=args.lr)  # only carries the lr schedule
+    else:
+        masters = [torch.nn.Parameter(p_.detach().float().clone()) for p_ in params]
+        for m_ in masters:
+            m_.grad = torch.zeros_like(m_)
+        opt = torch.optim.AdamW(masters, lr=args.lr, weight_decay=0.0)
     total = max(1, int(args.epochs * len(loader)) // args.accum)
     warm = max(1, int(args.warmup * total))
     sched = torch.optim.lr_scheduler.LambdaLR(
@@ -411,6 +467,8 @@ def main():
                 agg["nce"] += nce.item() / args.accum
                 agg["ce_own"] += ce_own.item() / args.accum
                 agg["mse_own"] += mse_own.item() / args.accum
+            if offload:
+                streamed.accumulate(1.0 / args.accum)
             for p_, m_ in zip(params, masters):  # accumulate in fp32
                 if p_.grad is not None:
                     m_.grad.add_(p_.grad, alpha=1.0 / args.accum)
@@ -423,7 +481,10 @@ def main():
             it += 1
             if it % args.accum:
                 continue
-            gnorm = float(torch.nn.utils.clip_grad_norm_(masters, 1.0))
+            if offload:
+                gnorm = streamed.step(1.0, sched.get_last_lr()[0])
+            else:
+                gnorm = float(torch.nn.utils.clip_grad_norm_(masters, 1.0))
             opt.step()
             sched.step()
             with torch.no_grad():

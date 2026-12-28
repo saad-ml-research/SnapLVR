@@ -10,6 +10,7 @@ Run them with `bash run.sh <script.py>`, which sets `PYTHONPATH` to the LanteRn 
 
 | Script | What it does |
 | --- | --- |
+| `restore.sh` | Sets up an empty machine: packages, LanteRn code, released checkpoint and data |
 | `loop_train.py` | Trainer: authors' recipe, closed loop, frozen reader, contrastive loss on predicted latents |
 | `eval_gap.py` | Free-generation evaluation with oracle / own / zeros / random / swapped latents |
 | `snap_eval.py` | Accuracy with predicted latents snapped to the nearest training oracle |
