@@ -13,6 +13,7 @@ Run them with `bash run.sh <script.py>`, which sets `PYTHONPATH` to the LanteRn 
 | `loop_train.py` | Trainer: authors' recipe, closed loop, frozen reader, contrastive loss on predicted latents |
 | `eval_gap.py` | Free-generation evaluation with oracle / own / zeros / random / swapped latents |
 | `snap_eval.py` | Accuracy with predicted latents snapped to the nearest training oracle |
+| `usable_eval.py` | Inference-only test of why written latents cannot be used: rescaled, projected, soft-snapped, mixed |
 | `hard_retrieval.py` | Latent quality: retrieval overall, by shape, and by rotation within a shape |
 | `ood_eval.py` | Own / oracle / snap accuracy on the released, regenerated and held-out-shape test sets |
 | `gen_compat.py` | Authors' data generator with the picture layout of the released dataset |
