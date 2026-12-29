@@ -117,7 +117,9 @@ def main(ckpt):
                 "step": share(g[2] == t[2] for g, t, h in zip(got, true, hit) if h),
                 "end": share(end(g) == end(t) for g, t, h in zip(got, true, hit) if h),
                 "exact": share(g == t for g, t, h in zip(got, true, hit) if h),
-                "twin": share(g == twin(t) for g, t, h in zip(got, true, hit) if h)}}
+                "twin": share(g == twin(t) for g, t, h in zip(got, true, hit) if h),
+                "start is off by (degrees clockwise)": {
+                    90 * k: share((g[1] - t[1]) % 4 == k for g, t, h in zip(got, true, hit) if h) for k in range(4)}}}
     if PAL:
         same = [g[3] == t[3] for g, t in zip(got, true)]
         says["colour"] = share(same)
