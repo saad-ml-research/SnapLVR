@@ -185,7 +185,7 @@ def _latent_only_cache(cache, P):
     return new
 
 
-def run(model, b, feed, K, grad_scale=1.0, critic=False):
+def run(model, b, feed, K, grad_scale=1.0, critic=False, latents_only=False):
     """One pass with the K latent slots filled according to `feed`.
     Returns hidden [B,T,D] (last layer), preds [B,K,D] (what the model wrote), oracle [B,K,D]."""
     dev = model.device
@@ -228,6 +228,8 @@ def run(model, b, feed, K, grad_scale=1.0, critic=False):
         h, cache = seg(x[:, None, :].to(emb.dtype), P + k, P + k + 1, cache)
         hs.append(h)
         z = h[:, -1]
+    if latents_only:  # nothing after the slots is needed when there is no answer loss
+        return None, torch.stack(preds, 1).float(), oracle
     if critic:
         # Reader as a frozen critic: its weights and the prefix are held fixed for this segment,
         # so the answer loss reaches the trainable weights only through the latent slots.
@@ -379,6 +381,7 @@ def main():
     ap.add_argument("--offload", default="auto", choices=["auto", "on", "off"],
                     help="keep the optimizer in CPU memory (auto: on for GPUs under 70 GB)")
     ap.add_argument("--eval_only", action="store_true")
+    ap.add_argument("--save_every", type=int, default=0, help="also save after every N optimizer steps (0: only at the end)")
     ap.add_argument("--no_save", action="store_true")
     args = ap.parse_args()
     K = args.latent_size
@@ -468,12 +471,15 @@ def main():
                 # Second pass: the model's own latents, with the reader frozen. Only the latents can change.
                 del hidden, preds
                 with torch.autocast("cuda", dtype=torch.bfloat16):
-                    hidden, preds, _ = run(model, b, "own", K, args.latent_grad_scale, critic=True)
-                    ar = torch.arange(hidden.shape[0], device=hidden.device)
-                    idx = (b["ans_pos"].clamp(min=1) - 1).to(hidden.device)
-                    w = model.lm_head.weight.detach()
-                    lg = F.linear(hidden[ar, idx].to(w.dtype), w).float()
-                    ce_own = F.cross_entropy(lg, b["ids"].to(hidden.device)[ar, idx + 1])
+                    hidden, preds, _ = run(model, b, "own", K, args.latent_grad_scale, critic=True, latents_only=args.lam == 0)
+                    if args.lam == 0:
+                        ce_own = preds.new_zeros(())
+                    else:
+                        ar = torch.arange(hidden.shape[0], device=hidden.device)
+                        idx = (b["ans_pos"].clamp(min=1) - 1).to(hidden.device)
+                        w = model.lm_head.weight.detach()
+                        lg = F.linear(hidden[ar, idx].to(w.dtype), w).float()
+                        ce_own = F.cross_entropy(lg, b["ids"].to(hidden.device)[ar, idx + 1])
                 mse_own = F.mse_loss(preds, oracle)
                 nce = nce_loss(preds, oracle, bank_n, bank_mean, args.tau) if args.beta > 0 else mse_own.new_zeros(())
                 (args.lam * ce_own + args.gamma_own * mse_own + args.beta * nce).backward()
@@ -512,6 +518,11 @@ def main():
             agg = {k: 0.0 for k in agg}
             if step % args.eval_every == 0 or step == total:
                 log({"step": step, **evaluate(model, eval_loader, K, coll.letters)})
+            if args.save_every and step % args.save_every == 0 and step < total and not args.no_save:
+                part = os.path.join(args.out_dir, f"checkpoint-{step}")
+                model.save_pretrained(part)
+                processor.save_pretrained(part)
+                print("saved", part, flush=True)
             if step >= total:
                 done = True
                 break
