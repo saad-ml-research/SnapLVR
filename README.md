@@ -12,6 +12,8 @@ Run them with `bash run.sh <script.py>`, which sets `PYTHONPATH` to the LanteRn 
 | --- | --- |
 | `restore.sh` | Sets up an empty machine: packages, LanteRn code, released checkpoint and data |
 | `swap_test.sh` | Shape or colour: runs `usable_eval.py` on the colour-swapped test set |
+| `palette_run.sh` | Stage 1 on questions where colour says nothing about the shape, then the landing stage, with tests |
+| `palette.py` | Oracle latents of every strip in every colour |
 | `backup.py` | Copies a checkpoint to a private Hugging Face repo |
 | `loop_train.py` | Trainer: authors' recipe, closed loop, frozen reader, contrastive loss on predicted latents |
 | `eval_gap.py` | Free-generation evaluation with oracle / own / zeros / random / swapped latents |

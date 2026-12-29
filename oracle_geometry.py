@@ -22,6 +22,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import loop_train as lt
 import tetris_keys as tk
+from oracle_tools import recolor
 
 K = 8
 DATA = os.environ.get("DATA_DIR", "/workspace/data/tetris")
@@ -38,18 +39,6 @@ def cpu_threads():
     except (OSError, ValueError):
         pass
     return max(1, min(12, n // 2))
-
-
-def recolor(img, old, new):
-    """Strips use three flat tones of the shape's colour; swap those pixels exactly."""
-    px = np.asarray(img).copy()
-    out = px.copy()
-    tones = lambda c: [tuple(c), tuple(min(255, v + 60) for v in c), tuple(max(0, v - 60) for v in c)]
-    for a, b in zip(tones(old), tones(new)):
-        out[(px == np.array(a)).all(-1)] = b
-    changed = float((out != px).any(-1).mean())
-    assert changed > 0.02, f"recolouring changed only {changed:.1%} of the strip; its colours are not the expected ones"
-    return Image.fromarray(out)
 
 
 @torch.no_grad()

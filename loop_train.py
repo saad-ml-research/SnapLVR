@@ -357,6 +357,8 @@ def main():
     ap.add_argument("--lam", type=float, default=1.0, help="critic mode: weight of the own-latent answer loss")
     ap.add_argument("--gamma_own", type=float, default=1.0, help="critic mode: MSE weight on free-running latents (1: Stage 1; 100: landing on the oracle)")
     ap.add_argument("--beta", type=float, default=0.0, help="critic mode: weight of the contrastive latent loss")
+    ap.add_argument("--bank", default="data", choices=["data", "palette"],
+                    help="contrastive bank: the training questions, or every strip once in every colour")
     ap.add_argument("--tau", type=float, default=0.07)
     ap.add_argument("--latent_size", type=int, default=8)
     ap.add_argument("--gamma", type=float, default=0.05, help="weight of the latent MSE loss")
@@ -415,7 +417,15 @@ def main():
     bank_n = bank_mean = None
     if args.beta > 0:
         model.eval()
-        bank_n, bank_mean = build_bank(model, train_ds, coll, K, args.workers)
+        if args.bank == "palette":
+            import palette
+            import tetris_keys
+            recs, labels = tetris_keys.load(os.path.join(args.data_dir, "train.json"))
+            _, Z = palette.build(model, processor, apply_latent_compression, recs, labels, args.data_dir, K)
+            bank_mean = Z.mean(0, keepdim=True)
+            bank_n = F.normalize(Z - bank_mean, dim=-1)
+        else:
+            bank_n, bank_mean = build_bank(model, train_ds, coll, K, args.workers)
         print("contrastive bank:", tuple(bank_n.shape), flush=True)
     params = [p_ for p_ in model.parameters() if p_.requires_grad]
     offload = args.offload == "on" or (
