@@ -21,6 +21,7 @@ Columns
   follows           share of answers that pick the option shown by the latents in the slots, whether right or wrong
 
   bash run.sh usable_eval.py <checkpoint> [more checkpoints]
+  ONLY=own,snap,oracle bash run.sh usable_eval.py <checkpoint>                                (fewer lines, faster)
   TEST_JSON=/workspace/data/tetris_swap/eval.json bash run.sh usable_eval.py <checkpoint>     (another test set)
 """
 import json, os, random, sys
@@ -128,6 +129,9 @@ def main(ckpt):
             "oracle_x1.5": mean + 1.5 * (O - mean), "oracle_x2.4": mean + 2.4 * (O - mean)}
     if have:
         sets["other_rotation"] = D[[where[(x["shape"], x["start"], k)] for x, k in zip(lab, other)]]
+    only = [v for v in os.environ.get("ONLY", "").split(",") if v]
+    if only:
+        sets = {k: v for k, v in sets.items() if k in only}
     keep = {}
     for name, Z in sets.items():
         a = keep[name] = answers("oracle", Z)[0]
@@ -140,6 +144,8 @@ def main(ckpt):
                           "follows": share(p == x["letter"][end(s)] for p, x, s in zip(a, lab, shown) if s[0] == x["shape"])}), flush=True)
     kind = ["exact" if g == t else "twin" if g == twin(t) else "same shape, other rotation" if h else "other shape"
             for g, t, h in zip(got, true, hit)]
+    if "snap" not in keep:
+        return
     print(json.dumps({"snap accuracy by what it found": {k: [kind.count(k), share(p == g for p, g, q in zip(keep["snap"], gold, kind) if q == k)]
                                                           for k in ("exact", "twin", "same shape, other rotation", "other shape")}}), flush=True)
 

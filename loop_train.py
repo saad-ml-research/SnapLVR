@@ -311,6 +311,9 @@ def evaluate(model, loader, K, letters, feeds=("own", "oracle")):
         top_c = (F.normalize(Pm - mu, dim=-1) @ F.normalize(Om - mu, dim=-1).T).argmax(-1)
         out.update({
             "cos_pred_oracle": float((Pn * On).sum(-1).mean()),
+            # question-specific part only (mean oracle removed): direction and size against the own oracle
+            "cos_specific": float(F.cosine_similarity(Pm - mu, Om - mu, dim=-1).mean()),
+            "size_specific": float(((Pm - mu).norm(dim=-1).mean() / (Om - mu).norm(dim=-1).mean())),
             "sim_within_pred": float((Pn @ Pn.T)[off].mean()),
             "sim_within_oracle": float((On @ On.T)[off].mean()),
             "retrieval_at1": float(same[torch.arange(N), top].float().mean()),
@@ -352,7 +355,7 @@ def main():
     ap.add_argument("--out_dir", default="/workspace/runs/debug")
     ap.add_argument("--feed", default="own", choices=["own", "own_detach", "oracle", "critic"])
     ap.add_argument("--lam", type=float, default=1.0, help="critic mode: weight of the own-latent answer loss")
-    ap.add_argument("--gamma_own", type=float, default=1.0, help="critic mode: MSE weight on free-running latents")
+    ap.add_argument("--gamma_own", type=float, default=1.0, help="critic mode: MSE weight on free-running latents (1: Stage 1; 100: landing on the oracle)")
     ap.add_argument("--beta", type=float, default=0.0, help="critic mode: weight of the contrastive latent loss")
     ap.add_argument("--tau", type=float, default=0.07)
     ap.add_argument("--latent_size", type=int, default=8)
