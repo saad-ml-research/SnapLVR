@@ -397,7 +397,7 @@ def main():
     ap.add_argument("--init", required=True, help="checkpoint dir or HF model id to start from")
     ap.add_argument("--data_dir", required=True)
     ap.add_argument("--out_dir", default="/workspace/runs/debug")
-    ap.add_argument("--feed", default="own", choices=["own", "own_detach", "oracle", "critic"])
+    ap.add_argument("--feed", default="own", choices=["own", "own_detach", "oracle", "critic", "zeros"])
     ap.add_argument("--lam", type=float, default=1.0, help="critic mode: weight of the own-latent answer loss")
     ap.add_argument("--gamma_own", type=float, default=1.0, help="critic mode: MSE weight on free-running latents (1: Stage 1; 100: landing on the oracle)")
     ap.add_argument("--beta", type=float, default=0.0, help="critic mode: weight of the contrastive latent loss")
@@ -476,6 +476,7 @@ def main():
         else:
             bank_n, bank_mean = build_bank(model, train_ds, coll, K, args.workers)
         print("contrastive bank:", tuple(bank_n.shape), flush=True)
+    feeds = ("own", "oracle", "zeros") if args.feed == "zeros" else ("own", "oracle")
     params = [p_ for p_ in model.parameters() if p_.requires_grad]
     offload = args.offload == "on" or (
         args.offload == "auto" and torch.cuda.get_device_properties(0).total_memory < 70e9)
@@ -494,7 +495,7 @@ def main():
         opt, lambda s: (s + 1) / warm if s < warm else 0.5 * (1 + math.cos(math.pi * (s - warm) / max(1, total - warm)))
     )
     log({"config": vars(args), "optimizer_steps": total, "trainable_params_B": sum(p_.numel() for p_ in params) / 1e9})
-    log({"step": 0, **evaluate(model, eval_loader, K, coll.letters)})
+    log({"step": 0, **evaluate(model, eval_loader, K, coll.letters, feeds)})
 
     model.train()
     step, it, t0 = 0, 0, time.time()
@@ -581,7 +582,7 @@ def main():
                      "gpu_gb": round(torch.cuda.max_memory_allocated() / 2**30, 1)})
             agg = {k: 0.0 for k in agg}
             if step % args.eval_every == 0 or step == total:
-                log({"step": step, **evaluate(model, eval_loader, K, coll.letters)})
+                log({"step": step, **evaluate(model, eval_loader, K, coll.letters, feeds)})
             if args.save_every and step % args.save_every == 0 and step < total and not args.no_save:
                 part = os.path.join(args.out_dir, f"checkpoint-{step}")
                 model.save_pretrained(part)

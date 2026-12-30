@@ -14,6 +14,10 @@ Then every line below edits the latents, pastes them into the slots and lets the
   mix_0.5          halfway between the written latents and this question's oracle (diagnosis only)
   oracle           this question's oracle latents
   oracle_x         oracle with its question-specific part enlarged (is size alone enough to break the reader?)
+  zeros            nothing in the slots (all zeros)
+  average          the average oracle latents, the same for every question
+  other_question   oracle latents of another question, about another shape
+  own_other        written latents of that other question
   other_rotation   oracle latents of the same shape under a DIFFERENT rotation than the text says
 Columns
   acc / dev / test  accuracy on all questions / the first 200 (choose settings here) / the rest
@@ -142,6 +146,9 @@ def main(ckpt):
             "oracle_x1.5": mean + 1.5 * (O - mean), "oracle_x2.4": mean + 2.4 * (O - mean)}
     if have:
         sets["other_rotation"] = D[[where[(x["shape"], x["start"], k, *o)] for x, k, o in zip(lab, other, owner)]]
+    # do the slots matter at all? the picture and the text stay the same, only the latents change
+    pick = [rng.choice([j for j, y in enumerate(lab) if y["shape"] != x["shape"]]) for x in lab]
+    sets.update({"zeros": torch.zeros_like(H), "average": mean.expand_as(H).clone(), "other_question": O[pick], "own_other": H[pick]})
     only = [v for v in os.environ.get("ONLY", "").split(",") if v]
     if only:
         sets = {k: v for k, v in sets.items() if k in only}
@@ -150,7 +157,7 @@ def main(ckpt):
         a = keep[name] = answers("oracle", Z)[0]
         # the option the pasted latents show; for the oracle lines this is known, otherwise it is the nearest entry
         shown = true if name.startswith("oracle") else [(x["shape"], x["start"], k) for x, k in zip(lab, other)] \
-            if name == "other_rotation" else nearest(Z)
+            if name == "other_rotation" else [(None, 0, 0)] * N if name in ("zeros", "average") else nearest(Z)
         ok = [int(p == g) for p, g in zip(a, gold)]
         print(json.dumps({"latents": name, "acc": share(ok), "dev": share(ok[:N_DEV]), "test": share(ok[N_DEV:]),
                           "unrotated": share(p == x["letter"][x["start"]] for p, x in zip(a, lab)),
