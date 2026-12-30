@@ -271,6 +271,48 @@ def nce_loss(preds, oracle, bank_n, mean, tau):
     return (torch.logsumexp(torch.cat([pos, neg], 1), 1) - pos.squeeze(1)).mean()
 
 
+class WithIndex(torch.utils.data.Dataset):
+    """Adds the position of each question, so its labels can be looked up during training."""
+
+    def __init__(self, ds):
+        self.ds = ds
+
+    def __len__(self):
+        return len(self.ds)
+
+    def __getitem__(self, i):
+        return self.ds[i], i
+
+
+class IndexCollator:
+    def __init__(self, coll):
+        self.coll = coll
+
+    def __call__(self, items):
+        return {**self.coll([x for x, _ in items]), "index": [i for _, i in items]}
+
+
+def letter_loss(model, hidden, ans_pos, target):
+    """Cross-entropy on the first answer letter after the latents. target: token ids, -100 = skip this question."""
+    ar = torch.arange(hidden.shape[0], device=hidden.device)
+    idx = (ans_pos.clamp(min=1) - 1).to(hidden.device)
+    lg = model.lm_head(hidden[ar, idx].to(model.lm_head.weight.dtype)).float()
+    keep = target != -100
+    return F.cross_entropy(lg[keep], target[keep]) if bool(keep.any()) else lg.sum() * 0.0
+
+
+@torch.no_grad()
+def shown_letters(preds, bank_n, mean, keys, labels, letters):
+    """The option that each question's written latents show: nearest strip -> its final orientation -> that option.
+    Not the true answer. -100 if the nearest strip is another shape, so that no option matches."""
+    near = (F.normalize(preds.flatten(1) - mean, dim=-1) @ bank_n.T).argmax(-1).tolist()
+    out = []
+    for j, x in zip(near, labels):
+        shape, start, step = keys[j][:3]
+        out.append(letters[x["letter"][(start + step) % 4]] if shape == x["shape"] else -100)
+    return torch.tensor(out, device=preds.device)
+
+
 def ce_from_hidden(model, hidden, labels):
     tgt = labels[:, 1:]
     sel = tgt != -100
@@ -382,6 +424,9 @@ def main():
                     help="keep the optimizer in CPU memory (auto: on for GPUs under 70 GB)")
     ap.add_argument("--eval_only", action="store_true")
     ap.add_argument("--save_every", type=int, default=0, help="also save after every N optimizer steps (0: only at the end)")
+    ap.add_argument("--read_oracle", type=float, default=0.0, help="extra weight on the answer letter, oracle latents in the slots")
+    ap.add_argument("--read_own", type=float, default=0.0,
+                    help="train the model to answer from its own latents: weight of the letter that these latents show (needs --bank palette)")
     ap.add_argument("--no_save", action="store_true")
     args = ap.parse_args()
     K = args.latent_size
@@ -415,7 +460,8 @@ def main():
         return
 
     train_ds = SFTTetrisDataset(os.path.join(args.data_dir, "train.json"), processor, max_samples=args.max_train)
-    loader = DataLoader(train_ds, batch_size=args.micro_bs, shuffle=True, collate_fn=coll,
+    assert args.read_own == 0 or (args.bank == "palette" and args.beta > 0 and args.feed == "critic"), "--read_own needs critic mode with --bank palette"
+    loader = DataLoader(WithIndex(train_ds), batch_size=args.micro_bs, shuffle=True, collate_fn=IndexCollator(coll),
                         num_workers=args.workers, drop_last=True)
     bank_n = bank_mean = None
     if args.beta > 0:
@@ -424,7 +470,7 @@ def main():
             import palette
             import tetris_keys
             recs, labels = tetris_keys.load(os.path.join(args.data_dir, "train.json"))
-            _, Z = palette.build(model, processor, apply_latent_compression, recs, labels, args.data_dir, K)
+            bank_keys, Z = palette.build(model, processor, apply_latent_compression, recs, labels, args.data_dir, K)
             bank_mean = Z.mean(0, keepdim=True)
             bank_n = F.normalize(Z - bank_mean, dim=-1)
         else:
@@ -452,7 +498,8 @@ def main():
 
     model.train()
     step, it, t0 = 0, 0, time.time()
-    agg = {"loss": 0.0, "ce": 0.0, "mse": 0.0, "cos": 0.0, "norm": 0.0, "ce_own": 0.0, "mse_own": 0.0, "nce": 0.0}
+    agg = {"loss": 0.0, "ce": 0.0, "mse": 0.0, "cos": 0.0, "norm": 0.0, "ce_own": 0.0, "mse_own": 0.0, "nce": 0.0,
+           "read_oracle": 0.0, "read_own": 0.0, "shown_is_true": 0.0}
     done = False
     while not done:
         for b in loader:
@@ -462,6 +509,12 @@ def main():
                 ce = ce_from_hidden(model, hidden, b["labels"].to(model.device))
             mse = F.mse_loss(preds, oracle)
             loss = ce + args.gamma * mse
+            if args.read_oracle > 0:
+                truth = torch.tensor([coll.letters[g] for g in b["gold"].tolist()], device=model.device)
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    ro = letter_loss(model, hidden, b["ans_pos"], truth)
+                loss = loss + args.read_oracle * ro
+                agg["read_oracle"] += ro.item() / args.accum
             if args.beta > 0 and args.feed != "critic":
                 nce1 = nce_loss(preds, oracle, bank_n, bank_mean, args.tau)
                 loss = loss + args.beta * nce1
@@ -486,6 +539,17 @@ def main():
                 agg["nce"] += nce.item() / args.accum
                 agg["ce_own"] += ce_own.item() / args.accum
                 agg["mse_own"] += mse_own.item() / args.accum
+                if args.read_own > 0:
+                    # Third pass: answer from its own latents. The latents are fixed here; the label is what they show.
+                    target = shown_letters(preds, bank_n, bank_mean, bank_keys, [labels[i] for i in b["index"]], coll.letters)
+                    truth = torch.tensor([coll.letters[g] for g in b["gold"].tolist()], device=model.device)
+                    agg["shown_is_true"] += (target == truth).float().mean().item() / args.accum
+                    with torch.autocast("cuda", dtype=torch.bfloat16):
+                        h3, _, _ = run(model, b, "own_detach", K)
+                        rw = letter_loss(model, h3, b["ans_pos"], target)
+                    (args.read_own * rw).backward()
+                    agg["read_own"] += rw.item() / args.accum
+                    del h3
             if offload:
                 streamed.accumulate(1.0 / args.accum)
             for p_, m_ in zip(params, masters):  # accumulate in fp32

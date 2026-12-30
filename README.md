@@ -16,6 +16,7 @@ Run them with `bash run.sh <script.py>`, which sets `PYTHONPATH` to the LanteRn 
 | `palette.py` | Oracle latents of every strip in every colour |
 | `probe.py` | Linear probe: where in the model the shape and its starting orientation can be read |
 | `probe_after.sh` | Runs the probe on three checkpoints after the long run |
+| `read_run.sh` | Trains the model to answer from its own latents, with a control run and tests on three question sets |
 | `long_run.sh` | Longer Stage 1 on random-colour questions, with a test of every saved checkpoint |
 | `speed_test.sh` | Measures training speed and memory for several batch sizes |
 | `backup.py` | Copies a checkpoint to a private Hugging Face repo |
