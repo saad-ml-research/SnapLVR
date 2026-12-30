@@ -142,7 +142,7 @@ save(f, "t7_curves")
 
 # ---- T8 next stage
 f, a = canvas(10, 4.9)
-txt(a, 3, 45.6, "Next stage: the label is what the latents show", 16, w="bold", ha="left")
+txt(a, 3, 45.6, "Answer stage: the label is what the latents show", 16, w="bold", ha="left")
 R8, im8 = q("std", 1); l8 = tk.label(R8, '/tmp/gen/std'); alt = l8["step"] % 3 + 1; end = (l8["start"] + alt) % 4; shown = l8["letter"][end]; true = l8["letter"][l8["end"]]
 txt(a, 11.5, 39.6, "1. Written latents", 12, w="bold"); slots(a, 4.4, 30, 1.6, .25, ORL, OR); txt(a, 11.5, 26.6, "from the model", 11, GREY)
 arr(a, (19.6, 30.8), (25.4, 30.8)); txt(a, 38, 39.6, "2. Nearest strip", 12, w="bold"); W, H = pic(a, strip(l8["shape"], l8["start"], alt), 26.4, 24.2, w=23.2 if alt != 2 else 25); txt(a, 38, 21.6, f"shows a {alt * 90}° rotation", 11, GREY)
