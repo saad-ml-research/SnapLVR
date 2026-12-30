@@ -14,6 +14,8 @@ Run them with `bash run.sh <script.py>`, which sets `PYTHONPATH` to the LanteRn 
 | `swap_test.sh` | Shape or colour: runs `usable_eval.py` on the colour-swapped test set |
 | `palette_run.sh` | Stage 1 on questions where colour says nothing about the shape, then the landing stage, with tests |
 | `palette.py` | Oracle latents of every strip in every colour |
+| `probe.py` | Linear probe: where in the model the shape and its starting orientation can be read |
+| `probe_after.sh` | Runs the probe on three checkpoints after the long run |
 | `long_run.sh` | Longer Stage 1 on random-colour questions, with a test of every saved checkpoint |
 | `speed_test.sh` | Measures training speed and memory for several batch sizes |
 | `backup.py` | Copies a checkpoint to a private Hugging Face repo |
