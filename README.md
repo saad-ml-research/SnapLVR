@@ -18,6 +18,7 @@ Run them with `bash run.sh <script.py>`, which sets `PYTHONPATH` to the LanteRn 
 | `probe_after.sh` | Runs the probe on three checkpoints after the long run |
 | `read_run.sh` | Trains the model to answer from its own latents, with a control run and tests on three question sets |
 | `use_test.sh` | Do the latents matter? Empty, average and wrong latents, free generation, and a control trained with empty slots |
+| `swap_train.sh` | Closes the shortcut: trains on latents that contradict the text, plus a longer control with average latents |
 | `long_run.sh` | Longer Stage 1 on random-colour questions, with a test of every saved checkpoint |
 | `speed_test.sh` | Measures training speed and memory for several batch sizes |
 | `backup.py` | Copies a checkpoint to a private Hugging Face repo |

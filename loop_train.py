@@ -17,6 +17,7 @@ import argparse
 import json
 import math
 import os
+import random
 import time
 
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
@@ -185,7 +186,7 @@ def _latent_only_cache(cache, P):
     return new
 
 
-def run(model, b, feed, K, grad_scale=1.0, critic=False, latents_only=False):
+def run(model, b, feed, K, grad_scale=1.0, critic=False, latents_only=False, given=None):
     """One pass with the K latent slots filled according to `feed`.
     Returns hidden [B,T,D] (last layer), preds [B,K,D] (what the model wrote), oracle [B,K,D]."""
     dev = model.device
@@ -223,6 +224,8 @@ def run(model, b, feed, K, grad_scale=1.0, critic=False, latents_only=False):
             x = oracle[:, k]
         elif feed == "zeros":
             x = torch.zeros_like(z)
+        elif feed == "given":  # any latents: [B,K,D], or [1,K,D] for the same ones in every question
+            x = given[:, k].expand(ids.shape[0], -1)
         else:
             raise ValueError(feed)
         h, cache = seg(x[:, None, :].to(emb.dtype), P + k, P + k + 1, cache)
@@ -313,6 +316,17 @@ def shown_letters(preds, bank_n, mean, keys, labels, letters):
     return torch.tensor(out, device=preds.device)
 
 
+def other_rotation(keys_at, Z, items, letters, K, rng):
+    """For each question: oracle latents of its own shape, start and colour under a rotation the text does NOT state,
+    and the option those latents show. The picture and the text now point to a wrong answer; only the latents are right."""
+    rows, target = [], []
+    for x, colour in items:
+        step = rng.choice([k for k in (1, 2, 3) if k != x["step"]])
+        rows.append(keys_at[(x["shape"], x["start"], step, colour)])
+        target.append(letters[x["letter"][(x["start"] + step) % 4]])
+    return Z[rows].view(len(rows), K, -1), torch.tensor(target, device=Z.device)
+
+
 def ce_from_hidden(model, hidden, labels):
     tgt = labels[:, 1:]
     sel = tgt != -100
@@ -321,7 +335,7 @@ def ce_from_hidden(model, hidden, labels):
 
 
 @torch.no_grad()
-def evaluate(model, loader, K, letters, feeds=("own", "oracle")):
+def evaluate(model, loader, K, letters, feeds=("own", "oracle"), given=None):
     """Answer accuracy with the reasoning text teacher-forced: is the first option letter after the
     latent block the right one? Fast proxy for the generation-based eval. Plus latent diagnostics."""
     model.eval()
@@ -335,7 +349,7 @@ def evaluate(model, loader, K, letters, feeds=("own", "oracle")):
         ar = torch.arange(len(idx), device=model.device)
         for f in feeds:
             with torch.autocast("cuda", dtype=torch.bfloat16):
-                hidden, preds, oracle = run(model, b, f, K)
+                hidden, preds, oracle = run(model, b, f, K, given=given)
                 lg = model.lm_head(hidden[ar, idx].to(model.lm_head.weight.dtype)).float()[:, lt]
             correct[f] += int(((lg.argmax(-1) == gold) & ok.to(model.device)).sum())
             if f == "own":
@@ -397,7 +411,7 @@ def main():
     ap.add_argument("--init", required=True, help="checkpoint dir or HF model id to start from")
     ap.add_argument("--data_dir", required=True)
     ap.add_argument("--out_dir", default="/workspace/runs/debug")
-    ap.add_argument("--feed", default="own", choices=["own", "own_detach", "oracle", "critic", "zeros"])
+    ap.add_argument("--feed", default="own", choices=["own", "own_detach", "oracle", "critic", "zeros", "average"])
     ap.add_argument("--lam", type=float, default=1.0, help="critic mode: weight of the own-latent answer loss")
     ap.add_argument("--gamma_own", type=float, default=1.0, help="critic mode: MSE weight on free-running latents (1: Stage 1; 100: landing on the oracle)")
     ap.add_argument("--beta", type=float, default=0.0, help="critic mode: weight of the contrastive latent loss")
@@ -427,6 +441,8 @@ def main():
     ap.add_argument("--read_oracle", type=float, default=0.0, help="extra weight on the answer letter, oracle latents in the slots")
     ap.add_argument("--read_own", type=float, default=0.0,
                     help="train the model to answer from its own latents: weight of the letter that these latents show (needs --bank palette)")
+    ap.add_argument("--read_swap", type=float, default=0.0,
+                    help="weight of the letter shown by oracle latents of a rotation the text does not state (needs --bank palette)")
     ap.add_argument("--no_save", action="store_true")
     args = ap.parse_args()
     K = args.latent_size
@@ -464,7 +480,7 @@ def main():
     loader = DataLoader(WithIndex(train_ds), batch_size=args.micro_bs, shuffle=True, collate_fn=IndexCollator(coll),
                         num_workers=args.workers, drop_last=True)
     bank_n = bank_mean = None
-    if args.beta > 0:
+    if args.beta > 0 or args.feed == "average" or args.read_swap > 0:
         model.eval()
         if args.bank == "palette":
             import palette
@@ -473,10 +489,17 @@ def main():
             bank_keys, Z = palette.build(model, processor, apply_latent_compression, recs, labels, args.data_dir, K)
             bank_mean = Z.mean(0, keepdim=True)
             bank_n = F.normalize(Z - bank_mean, dim=-1)
+            keys_at = {k: i for i, k in enumerate(bank_keys)}
+            items = [(x, r.get("color_owner", x["shape"])) for x, r in zip(labels, recs)]
+            swap_rng = random.Random(args.seed)
         else:
             bank_n, bank_mean = build_bank(model, train_ds, coll, K, args.workers)
         print("contrastive bank:", tuple(bank_n.shape), flush=True)
+    given = None
     feeds = ("own", "oracle", "zeros") if args.feed == "zeros" else ("own", "oracle")
+    if args.feed == "average" or args.read_swap > 0:  # also report the accuracy with latents that say nothing about the question
+        assert args.bank == "palette", "needs --bank palette"
+        given, feeds = bank_mean.view(1, K, -1), ("own", "oracle", "given")
     params = [p_ for p_ in model.parameters() if p_.requires_grad]
     offload = args.offload == "on" or (
         args.offload == "auto" and torch.cuda.get_device_properties(0).total_memory < 70e9)
@@ -495,18 +518,18 @@ def main():
         opt, lambda s: (s + 1) / warm if s < warm else 0.5 * (1 + math.cos(math.pi * (s - warm) / max(1, total - warm)))
     )
     log({"config": vars(args), "optimizer_steps": total, "trainable_params_B": sum(p_.numel() for p_ in params) / 1e9})
-    log({"step": 0, **evaluate(model, eval_loader, K, coll.letters, feeds)})
+    log({"step": 0, **evaluate(model, eval_loader, K, coll.letters, feeds, given)})
 
     model.train()
     step, it, t0 = 0, 0, time.time()
     agg = {"loss": 0.0, "ce": 0.0, "mse": 0.0, "cos": 0.0, "norm": 0.0, "ce_own": 0.0, "mse_own": 0.0, "nce": 0.0,
-           "read_oracle": 0.0, "read_own": 0.0, "shown_is_true": 0.0}
+           "read_oracle": 0.0, "read_own": 0.0, "read_swap": 0.0, "shown_is_true": 0.0}
     done = False
     while not done:
         for b in loader:
-            base_feed = "oracle" if args.feed == "critic" else args.feed
+            base_feed = {"critic": "oracle", "average": "given"}.get(args.feed, args.feed)
             with torch.autocast("cuda", dtype=torch.bfloat16):
-                hidden, preds, oracle = run(model, b, base_feed, K, args.latent_grad_scale)
+                hidden, preds, oracle = run(model, b, base_feed, K, args.latent_grad_scale, given=given)
                 ce = ce_from_hidden(model, hidden, b["labels"].to(model.device))
             mse = F.mse_loss(preds, oracle)
             loss = ce + args.gamma * mse
@@ -551,6 +574,15 @@ def main():
                     (args.read_own * rw).backward()
                     agg["read_own"] += rw.item() / args.accum
                     del h3
+            if args.read_swap > 0:
+                # Latents that contradict the picture and the text: answering from anything but the latents is now wrong.
+                zs, target = other_rotation(keys_at, Z, [items[i] for i in b["index"]], coll.letters, K, swap_rng)
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    h4, _, _ = run(model, b, "given", K, given=zs)
+                    sw = letter_loss(model, h4, b["ans_pos"], target)
+                (args.read_swap * sw).backward()
+                agg["read_swap"] += sw.item() / args.accum
+                del h4
             if offload:
                 streamed.accumulate(1.0 / args.accum)
             for p_, m_ in zip(params, masters):  # accumulate in fp32
@@ -582,7 +614,7 @@ def main():
                      "gpu_gb": round(torch.cuda.max_memory_allocated() / 2**30, 1)})
             agg = {k: 0.0 for k in agg}
             if step % args.eval_every == 0 or step == total:
-                log({"step": step, **evaluate(model, eval_loader, K, coll.letters, feeds)})
+                log({"step": step, **evaluate(model, eval_loader, K, coll.letters, feeds, given)})
             if args.save_every and step % args.save_every == 0 and step < total and not args.no_save:
                 part = os.path.join(args.out_dir, f"checkpoint-{step}")
                 model.save_pretrained(part)
