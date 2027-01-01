@@ -443,6 +443,7 @@ def main():
                     help="train the model to answer from its own latents: weight of the letter that these latents show (needs --bank palette)")
     ap.add_argument("--read_swap", type=float, default=0.0,
                     help="weight of the letter shown by oracle latents of a rotation the text does not state (needs --bank palette)")
+    ap.add_argument("--eval_extra", default="", help="another question file, scored once at the end")
     ap.add_argument("--no_save", action="store_true")
     args = ap.parse_args()
     K = args.latent_size
@@ -498,7 +499,7 @@ def main():
     given = None
     feeds = ("own", "oracle", "zeros") if args.feed == "zeros" else ("own", "oracle")
     if args.feed == "average" or args.read_swap > 0:  # also report the accuracy with latents that say nothing about the question
-        assert args.bank == "palette", "needs --bank palette"
+        assert args.bank == "palette" or args.read_swap == 0, "--read_swap needs --bank palette"
         given, feeds = bank_mean.view(1, K, -1), ("own", "oracle", "given")
     params = [p_ for p_ in model.parameters() if p_.requires_grad]
     offload = args.offload == "on" or (
@@ -624,6 +625,9 @@ def main():
                 done = True
                 break
 
+    if args.eval_extra:
+        extra = DataLoader(SFTTetrisDataset(args.eval_extra, processor), batch_size=args.eval_bs, collate_fn=coll, num_workers=args.workers)
+        log({"extra": args.eval_extra, **evaluate(model, extra, K, coll.letters, feeds, given)})
     if not args.no_save:
         d = os.path.join(args.out_dir, f"checkpoint-{step}")
         model.save_pretrained(d)
