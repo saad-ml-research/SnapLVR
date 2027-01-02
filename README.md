@@ -23,6 +23,7 @@ Run them with `bash run.sh <script.py>`, which sets `PYTHONPATH` to the LanteRn 
 | `rot3d/gen_rot3d_two.py` | Harder 3-D questions: two rotations in a row, random colours, no hidden blocks |
 | `two_run.sh` | Trains on them with average and with perfect latents, to see whether latents have room to help |
 | `stage1_ctrl.sh` | Same length as Stage 1 but without the latent losses, then the no-latents control |
+| `plain_long.sh` | Continues that control for twice as long, to see where it levels off |
 | `long_run.sh` | Longer Stage 1 on random-colour questions, with a test of every saved checkpoint |
 | `speed_test.sh` | Measures training speed and memory for several batch sizes |
 | `backup.py` | Copies a checkpoint to a private Hugging Face repo |
